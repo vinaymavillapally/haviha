@@ -12,17 +12,17 @@ export function SubpageHero({
   rightSlot?: ReactNode;
 }) {
   return (
-    <section className="pt-2 pb-6 sm:pb-8 text-white">
+    <section className="pt-3 pb-7 sm:pb-9 text-white">
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-          <div className="max-w-2xl">
-            <p className="font-text text-[12px] font-medium uppercase tracking-[0.08em] text-[#93c5fd]">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-xl">
+            <p className="font-text text-[12px] font-medium tracking-[0.04em] text-white/70">
               {eyebrow}
             </p>
-            <h1 className="mt-1.5 font-display text-[30px] sm:text-[36px] font-medium tracking-[-0.025em] leading-[1.14] text-white">
+            <h1 className="mt-1.5 font-display text-[32px] sm:text-[38px] font-medium tracking-[-0.03em] leading-[1.12] text-white">
               {title}
             </h1>
-            <p className="mt-1.5 font-text text-[13.5px] sm:text-[14px] text-white/80 leading-relaxed">
+            <p className="mt-2 font-text text-[14px] text-white/80 leading-relaxed">
               {description}
             </p>
           </div>

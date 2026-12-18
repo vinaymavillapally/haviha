@@ -136,15 +136,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className="relative z-10 flex-1">{children}</main>
 
-      <footer className="relative z-10 mt-10 border-t border-black/[0.06] bg-[#f4f5f7]">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[12px] text-[#52555d]">
+      <footer className="relative z-10 mt-12 border-t border-black/[0.06] bg-[#f4f5f7]">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[12px] text-[#8e9098]">
           <p>
-            <span className="font-semibold text-[#111214]">HAVIHA</span> —
-            Student Scholarship Assistance &amp; Protection Prototype (Telangana).
+            <span className="font-medium text-[#52555d]">HAVIHA</span> ·
+            Scholarship Readiness &amp; Protection for Telangana Students
           </p>
           <p>
-            Synthetic demonstration data only. Always verify official rules
-            and deadlines on TS ePASS / NSP portals.
+            Demonstration dataset · Verify official rules on TS ePASS &amp; NSP
           </p>
         </div>
       </footer>

@@ -21,10 +21,10 @@ interface ActivityRow {
   category: "blockers" | "applications" | "agent";
   title: string;
   subtitle: string;
-  pillLabel: string;
-  pillClass: string;
-  metaLabel: string;
-  actionLabel: string;
+  pillLabel?: string;
+  pillClass?: string;
+  rightText: string;
+  rightTone?: "red" | "neutral";
   href: string;
   icon: "alert" | "clock" | "check" | "doc";
 }
@@ -34,14 +34,11 @@ const UNIFIED_ROWS: ActivityRow[] = [
     id: issue.id,
     category: "blockers" as const,
     title: issue.title,
-    subtitle: `${issue.sourceLabel} · ${issue.deterministicFinding}`,
-    pillLabel: issue.severity === "critical" ? "Critical" : "Hold",
-    pillClass:
-      issue.severity === "critical"
-        ? "bg-[#fef2f2] text-[#d93829]"
-        : "bg-[#fff4eb] text-[#b45309]",
-    metaLabel: issue.slashTag,
-    actionLabel: issue.actionLabel,
+    subtitle: issue.deterministicFinding,
+    pillLabel: issue.severity === "critical" ? "Needs fix" : "Pending",
+    pillClass: "bg-[#faf2ec] text-[#b85a2c]",
+    rightText: "Action needed",
+    rightTone: "red" as const,
     href: issue.actionHref,
     icon: "alert" as const,
   })),
@@ -50,15 +47,13 @@ const UNIFIED_ROWS: ActivityRow[] = [
     category: "applications" as const,
     title: app.schemeName,
     subtitle: app.currentOwner,
-    pillLabel: app.stage,
+    pillLabel: app.stage === "Rescue Needed" ? "Hold" : "In progress",
     pillClass:
       app.stage === "Rescue Needed"
-        ? "bg-[#fef2f2] text-[#d93829]"
-        : app.stage === "Verification Pending"
-          ? "bg-[#fff4eb] text-[#b45309]"
-          : "bg-[#eff6ff] text-[#2563eb]",
-    metaLabel: `Stage ${app.stageIndex + 1}/5`,
-    actionLabel: app.stage === "Rescue Needed" ? "Rescue" : "Inspect",
+        ? "bg-[#faf2ec] text-[#b85a2c]"
+        : "bg-[#eef4fc] text-[#2563eb]",
+    rightText: `Stage ${app.stageIndex + 1}/5`,
+    rightTone: "neutral" as const,
     href: app.href,
     icon: "clock" as const,
   })),
@@ -66,14 +61,11 @@ const UNIFIED_ROWS: ActivityRow[] = [
     id: act.id,
     category: "agent" as const,
     title: act.title,
-    subtitle: `${act.timestampLabel} · ${act.layerTag}`,
-    pillLabel: act.verb,
-    pillClass:
-      act.verb === "Detected"
-        ? "bg-[#fef2f2] text-[#d93829]"
-        : "bg-[#ecfdf3] text-[#15803d]",
-    metaLabel: act.slashTag ?? "Demo Check",
-    actionLabel: "Details",
+    subtitle: act.detail,
+    pillLabel: act.verb === "Checked" ? "Completed" : undefined,
+    pillClass: "bg-[#eef7f1] text-[#1f7a4c]",
+    rightText: "Inspect",
+    rightTone: "neutral" as const,
     href: "/documents",
     icon: act.verb === "Checked" ? ("check" as const) : ("doc" as const),
   })),
@@ -81,13 +73,13 @@ const UNIFIED_ROWS: ActivityRow[] = [
 
 function RowIcon({ type }: { type: ActivityRow["icon"] }) {
   if (type === "alert") {
-    return <AlertTriangleIcon className="h-4 w-4 text-[#d93829]" />;
+    return <AlertTriangleIcon className="h-4 w-4 text-[#c8372d]" />;
   }
   if (type === "clock") {
     return <ClockIcon className="h-4 w-4 text-[#2563eb]" />;
   }
   if (type === "check") {
-    return <CheckCircleIcon className="h-4 w-4 text-[#15803d]" />;
+    return <CheckCircleIcon className="h-4 w-4 text-[#1f7a4c]" />;
   }
   return <DocumentIcon className="h-4 w-4 text-[#52555d]" />;
 }
@@ -103,25 +95,25 @@ export function CriticalAndActivityCard() {
   return (
     <section
       aria-labelledby="activity-card-heading"
-      className="ref-card p-5 sm:p-6 flex flex-col justify-between h-full"
+      className="ref-card p-6 sm:p-7 flex flex-col justify-between h-full"
     >
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h2
             id="activity-card-heading"
-            className="font-display text-[17px] font-medium text-[#111214]"
+            className="font-text text-[16px] font-normal text-[#26282e]"
           >
             Critical Issues &amp; Activity
           </h2>
 
           <div className="flex items-center gap-3">
-            <div className="inline-flex rounded-full bg-[#f2f3f5] p-0.5 border border-black/[0.04]">
+            <div className="inline-flex rounded-full bg-[#f3f4f6] p-1">
               {(
                 [
                   { id: "all", label: "All" },
-                  { id: "blockers", label: "Blockers" },
+                  { id: "blockers", label: "Issues" },
                   { id: "applications", label: "Apps" },
-                  { id: "agent", label: "Agent Log" },
+                  { id: "agent", label: "Activity" },
                 ] as const
               ).map((tab) => (
                 <button
@@ -141,59 +133,57 @@ export function CriticalAndActivityCard() {
 
             <Link
               href="/tracker"
-              className="text-[12.5px] font-medium text-[#8e9098] hover:text-[#111214] transition-colors shrink-0"
+              className="text-[12.5px] font-normal text-[#8e9098] hover:text-[#111214] transition-colors shrink-0"
             >
               View All
             </Link>
           </div>
         </div>
 
-        {/* Reference-style borderless rows */}
-        <div className="divide-y divide-black/[0.05]">
+        {/* Soft pill-row layout matching reference Recent Transactions */}
+        <div className="space-y-2.5">
           {visibleRows.map((row) => (
-            <div
+            <Link
               key={row.id}
-              className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              href={row.href}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[18px] bg-[#f8f9fb] hover:bg-[#f2f4f8] px-4 py-3.5 transition-colors"
             >
-              <div className="flex items-start sm:items-center gap-3 min-w-0">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f4f5f7] border border-black/[0.05]">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-[0_1px_4px_rgba(17,18,20,0.05)]">
                   <RowIcon type={row.icon} />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[13.5px] font-medium text-[#111214] leading-snug">
+                  <p className="text-[14px] font-medium text-[#111214] leading-snug">
                     {row.title}
                   </p>
-                  <p className="text-[11.5px] text-[#8e9098] line-clamp-1">
+                  <p className="text-[12px] text-[#8e9098] line-clamp-1 mt-0.5">
                     {row.subtitle}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-3 pl-13 sm:pl-0 shrink-0">
+              <div className="flex items-center justify-between sm:justify-end gap-4 pl-13 sm:pl-0 shrink-0">
+                {row.pillLabel ? (
+                  <span
+                    className={`rounded-full px-3 py-1 text-[11.5px] font-medium ${row.pillClass}`}
+                  >
+                    {row.pillLabel}
+                  </span>
+                ) : null}
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-medium ${row.pillClass}`}
+                  className={`text-[13.5px] font-medium whitespace-nowrap ${
+                    row.rightTone === "red"
+                      ? "text-[#c8372d]"
+                      : "text-[#111214]"
+                  }`}
                 >
-                  {row.pillLabel}
+                  {row.rightText}
                 </span>
-                <span className="hidden md:inline font-mono text-[11px] text-[#8e9098]">
-                  {row.metaLabel}
-                </span>
-                <Link
-                  href={row.href}
-                  className="text-[12.5px] font-medium text-[#2563eb] hover:text-[#102b55] whitespace-nowrap"
-                >
-                  {row.actionLabel} →
-                </Link>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </div>
-
-      <p className="mt-4 pt-3 border-t border-black/[0.05] text-[11.5px] text-[#8e9098]">
-        Synthetic demonstration trace · Rule validations are separated from AI
-        guidance.
-      </p>
     </section>
   );
 }

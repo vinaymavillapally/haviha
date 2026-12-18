@@ -9,14 +9,15 @@ export type PillTone =
   | "coral"
   | "ink";
 
+/* Borderless, whisper-soft reference-style pills (no harsh red/outlined stickers) */
 const TONE_CLASSES: Record<PillTone, string> = {
-  neutral: "bg-[#f4f5f7] text-[#52555d] border-black/[0.06]",
-  terracotta: "bg-[#eff6ff] text-[#102b55] border-[#dbeafe]",
-  cobalt: "bg-[#eff6ff] text-[#2563eb] border-[#dbeafe]",
-  emerald: "bg-[#ecfdf3] text-[#15803d] border-[#bbf7d0]",
-  amber: "bg-[#fff4eb] text-[#b45309] border-[#fed7aa]",
-  coral: "bg-[#fef2f2] text-[#d93829] border-[#fecaca]",
-  ink: "bg-[#111214] text-white border-[#111214]",
+  neutral: "bg-[#f3f4f6] text-[#52555d]",
+  terracotta: "bg-[#f3f4f6] text-[#102b55]",
+  cobalt: "bg-[#eff5ff] text-[#2563eb]",
+  emerald: "bg-[#eef7f1] text-[#1f7a4c]",
+  amber: "bg-[#faf3ec] text-[#9e5822]",
+  coral: "bg-[#fdf3f2] text-[#c8372d]",
+  ink: "bg-[#111214] text-white",
 };
 
 export function StatusPill({
@@ -30,7 +31,7 @@ export function StatusPill({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium leading-5 whitespace-nowrap ${TONE_CLASSES[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[12px] font-medium leading-5 whitespace-nowrap ${TONE_CLASSES[tone]} ${className}`}
     >
       {children}
     </span>

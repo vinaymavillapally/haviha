@@ -3,12 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import {
-  ArrowRightIcon,
-  CheckCircleIcon,
-  CompassIcon,
-} from "@/components/Icons";
-import { StatusPill } from "@/components/ui/StatusPill";
+import { ArrowRightIcon, CheckCircleIcon } from "@/components/Icons";
 import { SubpageHero } from "@/components/ui/SubpageHero";
 import { DEMO_OPPORTUNITIES } from "@/lib/demo-data";
 
@@ -72,24 +67,24 @@ export function EligibilityWorkspace() {
   ).length;
 
   return (
-    <div className="pb-12">
+    <div className="pb-14">
       <SubpageHero
-        eyebrow="Smart Eligibility Checker & Alternative Finder"
+        eyebrow="Eligibility & Alternative Finder"
         title="Eligibility & Alternatives"
-        description="Evaluate demonstration scholarship matches by student profile parameters and explore non-conflicting alternative schemes."
+        description="Review matched schemes by student profile and explore backup scholarship pathways."
         rightSlot={
-          <div className="rounded-[18px] bg-[#102b55]/35 lg:bg-white/15 backdrop-blur-md border border-white/20 px-5 py-3.5 text-white">
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/75">
-              Matched Opportunities
+          <div className="rounded-[20px] bg-[#102b55]/35 lg:bg-white/15 backdrop-blur-md border border-white/20 px-6 py-4 text-white">
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/70">
+              Matched Schemes
             </p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-display text-[28px] font-medium tracking-tight tabular-nums leading-none">
+            <div className="mt-1 flex items-baseline gap-2.5">
+              <span className="font-display text-[30px] font-medium tracking-[-0.025em] tabular-nums leading-none">
                 {filtered.length}
-                <span className="text-white/55">
+                <span className="text-[20px] text-white/50">
                   /{DEMO_OPPORTUNITIES.length}
                 </span>
               </span>
-              <span className="text-[12px] text-white/80">
+              <span className="text-[12.5px] text-white/80">
                 {primaryCount} primary · {alternativeCount} alternatives
               </span>
             </div>
@@ -97,101 +92,136 @@ export function EligibilityWorkspace() {
         }
       />
 
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 space-y-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Rail: Student Eligibility Profile */}
-          <aside className="lg:col-span-4 ref-card p-5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-black/[0.06]">
-              <div className="flex items-center gap-2">
-                <CompassIcon className="h-4 w-4 text-[#2563eb]" />
-                <h2 className="font-display text-[16px] font-medium text-[#111214]">
-                  Student Profile
-                </h2>
-              </div>
-              <StatusPill tone="amber">Demo Filter</StatusPill>
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Reference-matched Segmented White Pill Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="ref-pill-track inline-flex max-w-full overflow-x-auto no-scrollbar">
+            {VIEW_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setViewTab(tab.id)}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 sm:px-5 py-2 text-[12px] sm:text-[13px] font-medium transition-colors cursor-pointer ${
+                  viewTab === tab.id
+                    ? "bg-[#0b0c0e] text-white"
+                    : "text-[#111214] hover:text-[#2563eb]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="text-[13px] text-[#8e9098] tabular-nums">
+            Showing {filtered.length} of {DEMO_OPPORTUNITIES.length} schemes
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Rail: Minimal Selectable Profile Rows (zero pill spam) */}
+          <aside className="lg:col-span-4 ref-card p-6 sm:p-7 space-y-6">
+            <div>
+              <h2 className="font-text text-[16px] font-normal text-[#26282e]">
+                Student Profile
+              </h2>
+              <p className="text-[12.5px] text-[#8e9098] mt-1">
+                Select parameters to filter matches
+              </p>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-5">
               {/* Course Level */}
-              <div className="space-y-2">
-                <p className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-[#52555d]">
+              <div className="space-y-1.5 pt-4 border-t border-black/[0.045]">
+                <p className="text-[11.5px] font-medium text-[#8e9098] mb-2">
                   Course Level
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {COURSE_LEVELS.map((level) => (
+                {COURSE_LEVELS.map((level) => {
+                  const selected = courseFilter === level;
+                  return (
                     <button
                       key={level}
                       type="button"
                       onClick={() => setCourseFilter(level)}
-                      className={`rounded-full px-3 py-1.5 text-[12.5px] font-medium border transition-colors cursor-pointer ${
-                        courseFilter === level
-                          ? "bg-[#111214] text-white border-[#111214]"
-                          : "bg-[#f4f5f7] text-[#52555d] border-black/[0.06] hover:border-[#2563eb] hover:text-[#111214]"
+                      className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-[13.5px] transition-colors cursor-pointer ${
+                        selected
+                          ? "bg-[#f4f6fa] text-[#111214] font-medium"
+                          : "text-[#52555d] hover:text-[#111214]"
                       }`}
                     >
-                      {level}
+                      <span>{level}</span>
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          selected ? "bg-[#2563eb]" : "bg-transparent"
+                        }`}
+                      />
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
 
               {/* Scheme Scope */}
-              <div className="space-y-2 pt-3 border-t border-black/[0.05]">
-                <p className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-[#52555d]">
+              <div className="space-y-1.5 pt-4 border-t border-black/[0.045]">
+                <p className="text-[11.5px] font-medium text-[#8e9098] mb-2">
                   Scheme Scope
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {DOMICILES.map((dom) => (
+                {DOMICILES.map((dom) => {
+                  const selected = domicileFilter === dom;
+                  return (
                     <button
                       key={dom}
                       type="button"
                       onClick={() => setDomicileFilter(dom)}
-                      className={`rounded-full px-3 py-1.5 text-[12.5px] font-medium border transition-colors cursor-pointer ${
-                        domicileFilter === dom
-                          ? "bg-[#111214] text-white border-[#111214]"
-                          : "bg-[#f4f5f7] text-[#52555d] border-black/[0.06] hover:border-[#2563eb] hover:text-[#111214]"
+                      className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-[13.5px] transition-colors cursor-pointer ${
+                        selected
+                          ? "bg-[#f4f6fa] text-[#111214] font-medium"
+                          : "text-[#52555d] hover:text-[#111214]"
                       }`}
                     >
-                      {dom}
+                      <span>{dom}</span>
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          selected ? "bg-[#2563eb]" : "bg-transparent"
+                        }`}
+                      />
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
 
               {/* Category Context */}
-              <div className="space-y-2 pt-3 border-t border-black/[0.05]">
-                <p className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-[#52555d]">
-                  Category Context (Demo)
+              <div className="space-y-1.5 pt-4 border-t border-black/[0.045]">
+                <p className="text-[11.5px] font-medium text-[#8e9098] mb-2">
+                  Category Context
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {CATEGORY_CONTEXTS.map((cat) => (
+                {CATEGORY_CONTEXTS.map((cat) => {
+                  const selected = categoryTag === cat;
+                  return (
                     <button
                       key={cat}
                       type="button"
                       onClick={() => setCategoryTag(cat)}
-                      className={`rounded-full px-3 py-1.5 text-[12.5px] font-medium border transition-colors cursor-pointer ${
-                        categoryTag === cat
-                          ? "bg-[#102b55] text-white border-[#102b55]"
-                          : "bg-[#f4f5f7] text-[#52555d] border-black/[0.06] hover:border-[#2563eb] hover:text-[#111214]"
+                      className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-[13.5px] transition-colors cursor-pointer ${
+                        selected
+                          ? "bg-[#f4f6fa] text-[#111214] font-medium"
+                          : "text-[#52555d] hover:text-[#111214]"
                       }`}
                     >
-                      {cat}
+                      <span>{cat}</span>
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          selected ? "bg-[#2563eb]" : "bg-transparent"
+                        }`}
+                      />
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#f4f5f7] border border-black/[0.05] p-3.5 space-y-1">
-              <p className="text-[11.5px] font-semibold text-[#111214]">
-                Active profile summary
-              </p>
-              <p className="text-[12px] text-[#52555d] leading-relaxed">
-                {categoryTag} · {courseFilter} · Scope: {domicileFilter}.
-                Authoritative eligibility checks will run in the Python FastAPI
-                rule engine.
-              </p>
-            </div>
+            <p className="pt-4 border-t border-black/[0.045] text-[12px] text-[#8e9098] leading-relaxed">
+              Active filter: {categoryTag} · {courseFilter}. Confirm official
+              criteria on TS ePASS and NSP portals.
+            </p>
           </aside>
 
           {/* Right Panel: Scannable Results Ledger */}
@@ -199,40 +229,13 @@ export function EligibilityWorkspace() {
             aria-label="Eligibility results"
             className="lg:col-span-8 ref-card overflow-hidden"
           >
-            {/* Results Toolbar */}
-            <div className="px-5 sm:px-6 py-4 border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex rounded-full bg-[#f2f3f5] p-0.5 border border-black/[0.05]">
-                {VIEW_TABS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setViewTab(tab.id)}
-                    className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
-                      viewTab === tab.id
-                        ? "bg-white text-[#111214] shadow-2xs"
-                        : "text-[#52555d] hover:text-[#111214]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              <span className="text-[12px] text-[#8e9098] tabular-nums">
-                Showing {filtered.length} of {DEMO_OPPORTUNITIES.length} sample
-                schemes
-              </span>
-            </div>
-
-            {/* Results Rows */}
             {filtered.length === 0 ? (
-              <div className="p-8 sm:p-10 text-center space-y-2.5">
-                <p className="font-display text-[16px] font-medium text-[#111214]">
-                  No synthetic schemes match this filter combination.
+              <div className="p-10 text-center space-y-3">
+                <p className="font-display text-[17px] font-medium text-[#111214]">
+                  No schemes match this filter combination.
                 </p>
-                <p className="text-[13px] text-[#52555d]">
-                  Reset filters to inspect all demonstration primary and
-                  alternative opportunities.
+                <p className="text-[13.5px] text-[#8e9098]">
+                  Reset filters to view all primary and alternative options.
                 </p>
                 <button
                   type="button"
@@ -241,49 +244,43 @@ export function EligibilityWorkspace() {
                     setDomicileFilter("All");
                     setViewTab("all");
                   }}
-                  className="mt-1 inline-flex rounded-full bg-[#111214] text-white px-4 py-1.5 text-[12.5px] font-medium cursor-pointer hover:bg-[#2563eb] transition-colors"
+                  className="mt-1 inline-flex rounded-full bg-[#111214] text-white px-5 py-2 text-[13px] font-medium cursor-pointer hover:bg-[#2563eb] transition-colors"
                 >
                   Reset Filters
                 </button>
               </div>
             ) : (
-              <div className="divide-y divide-black/[0.06]">
+              <div className="divide-y divide-black/[0.045]">
                 {filtered.map((opp) => (
-                  <article key={opp.id} className="p-5 sm:p-6 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                  <article key={opp.id} className="p-6 sm:p-7 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div>
-                        <div className="flex flex-wrap items-center gap-2 mb-1">
-                          <StatusPill
-                            tone={
-                              opp.kind === "Primary Match"
-                                ? "cobalt"
-                                : "terracotta"
-                            }
-                          >
-                            {opp.kind}
-                          </StatusPill>
-                          <span className="text-[11.5px] text-[#8e9098]">
-                            {opp.demoTags.domicile} · {opp.demoTags.incomeScope}
+                        <p className="text-[12px] font-medium text-[#2563eb]">
+                          {opp.kind}
+                          <span className="text-[#8e9098] font-normal">
+                            {" "}
+                            · {opp.demoTags.domicile} ·{" "}
+                            {opp.demoTags.incomeScope}
                           </span>
-                        </div>
-                        <h3 className="font-display text-[18px] font-medium text-[#111214] leading-snug">
+                        </p>
+                        <h3 className="mt-1 font-display text-[19px] font-medium tracking-[-0.015em] text-[#111214] leading-snug">
                           {opp.name}
                         </h3>
-                        <p className="text-[12.5px] text-[#52555d] mt-0.5">
+                        <p className="text-[13px] text-[#8e9098] mt-0.5">
                           {opp.providerContext}
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-2.5 shrink-0">
                         <Link
                           href="/documents"
-                          className="rounded-full border border-black/[0.1] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#111214] hover:border-[#2563eb] transition-colors"
+                          className="rounded-full bg-[#f4f5f7] px-4 py-2 text-[12.5px] font-medium text-[#111214] hover:bg-[#e8eaef] transition-colors"
                         >
                           Check Docs
                         </Link>
                         <Link
                           href="/tracker"
-                          className="inline-flex items-center gap-1 rounded-full bg-[#111214] px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-[#2563eb] transition-colors"
+                          className="inline-flex items-center gap-1 rounded-full bg-[#111214] px-4 py-2 text-[12.5px] font-medium text-white hover:bg-[#2563eb] transition-colors"
                         >
                           Tracker
                           <ArrowRightIcon className="h-3.5 w-3.5" />
@@ -291,38 +288,33 @@ export function EligibilityWorkspace() {
                       </div>
                     </div>
 
-                    {/* Side-by-side Rule Match vs AI Explanation */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                      <div className="rounded-2xl bg-[#f4f5f7] border border-black/[0.05] p-3.5 space-y-2">
-                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#52555d]">
-                          Rule Match Criteria (Demo)
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
+                      <div className="space-y-2">
+                        <p className="text-[12px] font-medium text-[#8e9098]">
+                          Criteria Matched
                         </p>
-                        <ul className="space-y-1.5">
+                        <ul className="space-y-2">
                           {opp.ruleMatchSummary.map((line) => (
                             <li
                               key={line}
-                              className="flex items-start gap-2 text-[12.5px] text-[#111214]"
+                              className="flex items-start gap-2.5 text-[13.5px] text-[#111214] leading-snug"
                             >
-                              <CheckCircleIcon className="h-4 w-4 text-[#15803d] shrink-0 mt-0.5" />
+                              <CheckCircleIcon className="h-4 w-4 text-[#2563eb] shrink-0 mt-0.5" />
                               <span>{line}</span>
                             </li>
                           ))}
                         </ul>
                       </div>
 
-                      <div className="rounded-2xl bg-[#eff6ff]/65 border border-[#dbeafe] p-3.5 space-y-1.5">
-                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#102b55]">
-                          Eligibility Explanation (Demo)
+                      <div className="space-y-2 md:border-l md:border-black/[0.05] md:pl-6">
+                        <p className="text-[12px] font-medium text-[#8e9098]">
+                          Guidance &amp; Fit
                         </p>
-                        <p className="text-[12.5px] text-[#111214] leading-relaxed">
+                        <p className="text-[13.5px] text-[#52555d] leading-relaxed">
                           {opp.aiRecommendation}
                         </p>
                       </div>
                     </div>
-
-                    <p className="text-[11.5px] text-[#8e9098]">
-                      {opp.verifyPortalNote}
-                    </p>
                   </article>
                 ))}
               </div>

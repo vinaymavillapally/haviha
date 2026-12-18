@@ -4,41 +4,19 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
-  AlertTriangleIcon,
   ArrowRightIcon,
-  CheckCircleIcon,
   DocumentIcon,
   UploadIcon,
 } from "@/components/Icons";
-import { StatusPill, type PillTone } from "@/components/ui/StatusPill";
 import { SubpageHero } from "@/components/ui/SubpageHero";
 import { DEMO_DOCUMENTS, DEMO_READINESS } from "@/lib/demo-data";
 import type { CoreDocumentId, VerificationStatus } from "@/lib/types";
 
-const STATUS_META: Record<
-  VerificationStatus,
-  { label: string; tone: PillTone; barClass: string }
-> = {
-  verified: {
-    label: "Aligned (Demo)",
-    tone: "emerald",
-    barClass: "bg-[#15803d]",
-  },
-  mismatch: {
-    label: "Mismatch Flagged",
-    tone: "coral",
-    barClass: "bg-[#d93829]",
-  },
-  missing: {
-    label: "Missing File",
-    tone: "amber",
-    barClass: "bg-[#d97706]",
-  },
-  pending: {
-    label: "Pending Check",
-    tone: "neutral",
-    barClass: "bg-[#8e9098]",
-  },
+const STATUS_BAR_CLASS: Record<VerificationStatus, string> = {
+  verified: "bg-[#2563eb]",
+  mismatch: "bg-[#c8372d]",
+  missing: "bg-[#c8372d]/55",
+  pending: "bg-[#d1d5db]",
 };
 
 export function DocumentsWorkspace() {
@@ -58,14 +36,13 @@ export function DocumentsWorkspace() {
   const verifiedCount = DEMO_DOCUMENTS.filter(
     (d) => d.status === "verified"
   ).length;
-  const mismatchCount = DEMO_DOCUMENTS.filter(
-    (d) => d.status === "mismatch"
-  ).length;
-  const missingCount = DEMO_DOCUMENTS.filter(
-    (d) => d.status === "missing"
+  const blockerCount = DEMO_DOCUMENTS.filter(
+    (d) => d.status === "mismatch" || d.status === "missing"
   ).length;
 
   const stagedFile = stagedFiles[selectedDoc.id];
+  const isSelectedBlocker =
+    selectedDoc.status === "mismatch" || selectedDoc.status === "missing";
 
   function handleLocalFileSelect(
     docId: CoreDocumentId,
@@ -83,171 +60,182 @@ export function DocumentsWorkspace() {
   }
 
   return (
-    <div className="pb-12">
+    <div className="pb-14">
       <SubpageHero
-        eyebrow="AI Document Verification & Application Health Report"
+        eyebrow="Document Verification & Health"
         title="Documents & Health"
-        description="Inspect the six core scholarship documents for field inconsistencies and missing uploads. Structured Gemini Vision extraction connects via FastAPI."
+        description="Inspect your six core scholarship documents for field mismatches and missing files."
         rightSlot={
-          <div className="rounded-[18px] bg-[#102b55]/35 lg:bg-white/15 backdrop-blur-md border border-white/20 px-5 py-3.5 text-white flex items-center gap-4">
+          <div className="rounded-[20px] bg-[#102b55]/35 lg:bg-white/15 backdrop-blur-md border border-white/20 px-6 py-4 text-white flex items-center gap-5">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/75">
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/70">
                 Document Health
               </p>
-              <p className="mt-0.5 font-display text-[28px] font-medium tracking-tight tabular-nums leading-none">
+              <p className="mt-1 font-display text-[30px] font-medium tracking-[-0.025em] tabular-nums leading-none">
                 {DEMO_READINESS.score}
-                <span className="text-white/55">.0 / 100</span>
+                <span className="text-[20px] text-white/50">/100</span>
               </p>
             </div>
             <Link
               href="/rescue"
               className="rounded-full bg-white text-[#111214] px-4 py-2 text-[12.5px] font-medium hover:bg-[#f4f5f7] transition-colors whitespace-nowrap"
             >
-              Rescue Draft →
+              Open Rescue →
             </Link>
           </div>
         }
       />
 
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 space-y-5">
-        {/* Overall Document Coverage Bar */}
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Clean Coverage Bar */}
         <section
           aria-label="Overall document health summary"
-          className="ref-card p-5 space-y-3"
+          className="ref-card p-6 space-y-3.5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-baseline gap-2">
-              <span className="font-display text-[22px] font-medium text-[#111214] tabular-nums">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-display text-[26px] font-medium text-[#111214] tabular-nums">
                 {verifiedCount}
                 <span className="text-[#9a9ca3]">
                   /{DEMO_DOCUMENTS.length}
                 </span>
               </span>
-              <span className="text-[13px] text-[#52555d]">
-                core documents aligned in synthetic demonstration checks
+              <span className="text-[13.5px] text-[#52555d]">
+                core documents aligned
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#52555d]">
+
+            <div className="flex items-center gap-5 text-[12.5px] text-[#52555d]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#15803d]" />
-                {verifiedCount} Aligned
+                <span className="h-2 w-2 rounded-full bg-[#2563eb]" />
+                {verifiedCount} aligned
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#d93829]" />
-                {mismatchCount} Mismatch
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#d97706]" />
-                {missingCount} Missing
+              <span className="inline-flex items-center gap-1.5 text-[#c8372d] font-medium">
+                <span className="h-2 w-2 rounded-full bg-[#c8372d]" />
+                {blockerCount} need attention
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-            {DEMO_DOCUMENTS.map((doc) => {
-              const meta = STATUS_META[doc.status];
-              const isSelected = doc.id === selectedDoc.id;
-              return (
-                <button
-                  key={doc.id}
-                  type="button"
-                  onClick={() => setSelectedId(doc.id)}
-                  className={`text-left rounded-xl p-2 border transition-colors cursor-pointer ${
-                    isSelected
-                      ? "bg-[#f4f5f7] border-[#111214]"
-                      : "bg-white border-black/[0.06] hover:border-[#2563eb]"
-                  }`}
-                >
-                  <div className={`h-1.5 w-full rounded-full ${meta.barClass}`} />
-                  <p className="mt-1.5 text-[11.5px] font-medium text-[#111214] truncate">
-                    {doc.shortName}
-                  </p>
-                </button>
-              );
-            })}
+          <div className="grid grid-cols-6 gap-2">
+            {DEMO_DOCUMENTS.map((doc) => (
+              <button
+                key={doc.id}
+                type="button"
+                onClick={() => setSelectedId(doc.id)}
+                title={doc.name}
+                aria-label={`Select ${doc.name}`}
+                className={`h-2 rounded-full transition-opacity cursor-pointer hover:opacity-80 ${
+                  STATUS_BAR_CLASS[doc.status]
+                } ${
+                  doc.id === selectedDoc.id
+                    ? "ring-2 ring-[#111214] ring-offset-2"
+                    : ""
+                }`}
+              />
+            ))}
           </div>
         </section>
 
         {/* Master–Detail Verification Console */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left: Unified 6-Document Vault Ledger */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left: Unified 6-Document Vault List (circular soft icons, zero red badge spam) */}
           <aside
             aria-label="Supported document types"
-            className="lg:col-span-5 ref-card overflow-hidden divide-y divide-black/[0.06]"
+            className="lg:col-span-5 ref-card p-4 sm:p-5 space-y-1.5"
           >
-            <div className="px-5 py-3.5 bg-[#fafbfc] flex items-center justify-between">
-              <h2 className="font-display text-[15px] font-medium text-[#111214]">
-                Six Core Documents
+            <div className="px-2 pb-2.5 flex items-center justify-between">
+              <h2 className="font-text text-[15px] font-normal text-[#26282e]">
+                Core Documents
               </h2>
-              <span className="text-[11.5px] text-[#8e9098]">
-                Select row to inspect
+              <span className="text-[12px] text-[#8e9098]">
+                {DEMO_DOCUMENTS.length} slots
               </span>
             </div>
 
             {DEMO_DOCUMENTS.map((doc) => {
-              const meta = STATUS_META[doc.status];
               const isActive = doc.id === selectedDoc.id;
+              const isBlocker =
+                doc.status === "mismatch" || doc.status === "missing";
 
               return (
                 <button
                   key={doc.id}
                   type="button"
                   onClick={() => setSelectedId(doc.id)}
-                  className={`w-full text-left px-5 py-4 flex items-center justify-between gap-3 transition-colors cursor-pointer border-l-[3px] ${
+                  className={`w-full text-left rounded-[18px] px-3.5 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                     isActive
-                      ? "bg-[#f6f9ff] border-l-[#2563eb]"
-                      : "bg-white border-l-transparent hover:bg-[#fafbfc]"
+                      ? "bg-[#f4f6fa]"
+                      : "bg-white hover:bg-[#f8f9fb]"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
                         isActive
-                          ? "bg-[#102b55] text-white border-[#102b55]"
-                          : "bg-[#f4f5f7] text-[#52555d] border-black/[0.05]"
+                          ? "bg-[#102b55] text-white"
+                          : "bg-[#f2f3f5] text-[#52555d]"
                       }`}
                     >
                       <DocumentIcon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[13.5px] font-medium text-[#111214] truncate">
+                      <p className="text-[14px] font-medium text-[#111214] truncate">
                         {doc.name}
                       </p>
-                      <p className="text-[11.5px] text-[#8e9098] truncate">
+                      <p className="text-[12px] text-[#8e9098] truncate mt-0.5">
                         {stagedFiles[doc.id]
-                          ? `Staged locally: ${stagedFiles[doc.id]?.name}`
+                          ? `Staged: ${stagedFiles[doc.id]?.name}`
                           : doc.fileName ?? "No file attached"}
                       </p>
                     </div>
                   </div>
-                  <StatusPill tone={meta.tone}>{meta.label}</StatusPill>
+
+                  {/* Subtle dot + clean text instead of harsh red pills */}
+                  {isBlocker ? (
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#c8372d] shrink-0">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#c8372d]" />
+                      {doc.status === "mismatch" ? "Review" : "Missing"}
+                    </span>
+                  ) : (
+                    <span className="text-[12px] text-[#8e9098] shrink-0">
+                      Aligned
+                    </span>
+                  )}
                 </button>
               );
             })}
           </aside>
 
           {/* Right: Structured Field Inspection & Correction Panel */}
-          <section className="lg:col-span-7 ref-card p-5 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-black/[0.06]">
+          <section className="lg:col-span-7 ref-card p-6 sm:p-7 space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-black/[0.045]">
               <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <StatusPill tone={STATUS_META[selectedDoc.status].tone}>
-                    {STATUS_META[selectedDoc.status].label}
-                  </StatusPill>
-                  <span className="text-[11.5px] text-[#8e9098]">
-                    Vault Slot · Synthetic Extraction Preview
-                  </span>
-                </div>
-                <h2 className="font-display text-[22px] font-medium tracking-tight text-[#111214]">
+                <p
+                  className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${
+                    isSelectedBlocker ? "text-[#c8372d]" : "text-[#2563eb]"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isSelectedBlocker ? "bg-[#c8372d]" : "bg-[#2563eb]"
+                    }`}
+                  />
+                  {selectedDoc.status === "mismatch"
+                    ? "Name mismatch flagged"
+                    : selectedDoc.status === "missing"
+                      ? "Document not uploaded"
+                      : "Fields aligned"}
+                </p>
+                <h2 className="mt-1 font-display text-[24px] font-medium tracking-[-0.02em] text-[#111214]">
                   {selectedDoc.name}
                 </h2>
               </div>
 
-              {/* Honest local file staging */}
-              <label className="inline-flex items-center gap-2 rounded-full border border-black/[0.1] bg-[#f4f5f7] px-4 py-2 text-[12.5px] font-medium text-[#111214] hover:border-[#2563eb] hover:bg-white cursor-pointer transition-colors">
+              <label className="inline-flex items-center gap-2 rounded-full bg-[#f4f5f7] px-4 py-2 text-[12.5px] font-medium text-[#111214] hover:bg-[#e8eaef] cursor-pointer transition-colors">
                 <UploadIcon className="h-4 w-4 text-[#2563eb]" />
                 <span>
-                  {stagedFile ? "Replace Staged File" : "Upload Preview"}
+                  {stagedFile ? "Replace File" : "Upload Document"}
                 </span>
                 <input
                   type="file"
@@ -261,109 +249,99 @@ export function DocumentsWorkspace() {
             </div>
 
             {stagedFile ? (
-              <div className="rounded-2xl bg-[#eff6ff] border border-[#dbeafe] p-3.5 text-[12.5px] text-[#102b55]">
-                <p className="font-semibold">
-                  File staged in browser: {stagedFile.name} ({stagedFile.sizeKb}{" "}
-                  KB)
+              <div className="pb-5 border-b border-black/[0.045] text-[13px]">
+                <p className="font-medium text-[#102b55]">
+                  Staged locally: {stagedFile.name} ({stagedFile.sizeKb} KB)
                 </p>
-                <p className="mt-0.5 text-[#2563eb]">
-                  Gemini Vision extraction and Python validation rules have not
-                  run yet—they will execute once the FastAPI upload endpoint is
-                  connected.
+                <p className="text-[12.5px] text-[#8e9098] mt-0.5">
+                  Preview staged in browser. Automated extraction runs once the
+                  backend service is connected.
                 </p>
               </div>
             ) : null}
 
-            {/* Rule Validation vs AI Explanation */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="rounded-2xl bg-[#f4f5f7] border border-black/[0.05] p-4 space-y-1.5">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#52555d]">
-                  Validation Rule Check (Demo)
+            {/* Clean two-column Findings & Guidance */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-1.5">
+                <p className="text-[12px] font-medium text-[#8e9098]">
+                  Verification Check
                 </p>
-                <p className="text-[13px] text-[#111214] leading-relaxed">
+                <p className="text-[13.5px] text-[#111214] leading-relaxed">
                   {selectedDoc.deterministicCheck}
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-[#eff6ff]/70 border border-[#dbeafe] p-4 space-y-1.5">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#102b55]">
-                  HAVIHA Explanation (Demo)
+              <div className="space-y-1.5 md:border-l md:border-black/[0.05] md:pl-6">
+                <p className="text-[12px] font-medium text-[#8e9098]">
+                  Guidance
                 </p>
-                <p className="text-[13px] text-[#111214] leading-relaxed">
+                <p className="text-[13.5px] text-[#52555d] leading-relaxed">
                   {selectedDoc.aiExplanation}
                 </p>
               </div>
             </div>
 
-            {/* Extracted Fields Matrix */}
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-[14px] font-semibold text-[#111214]">
-                  Extracted Information &amp; Consistency Matrix
-                </h3>
-                <span className="text-[11.5px] text-[#8e9098]">
-                  Synthetic Demo · Target: Gemini Vision → Python
-                </span>
-              </div>
+            {/* Extracted Fields Table (plain text status, zero pill stickers) */}
+            <div className="space-y-2 pt-2 border-t border-black/[0.045]">
+              <h3 className="text-[14px] font-medium text-[#111214] pt-2">
+                Extracted Information
+              </h3>
 
               {selectedDoc.extractedFields.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-black/[0.15] bg-[#fafbfc] p-6 text-center space-y-1.5">
-                  <p className="text-[13.5px] font-medium text-[#111214]">
-                    No extracted fields—this document slot is empty.
+                <div className="rounded-2xl bg-[#f8f9fb] py-8 px-5 text-center space-y-1.5">
+                  <p className="text-[14px] font-medium text-[#111214]">
+                    No fields available yet
                   </p>
-                  <p className="text-[12.5px] text-[#52555d]">
+                  <p className="text-[13px] text-[#8e9098]">
                     {selectedDoc.recommendedAction}
                   </p>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-black/[0.06] bg-white overflow-hidden divide-y divide-black/[0.05]">
+                <div className="divide-y divide-black/[0.045]">
                   {selectedDoc.extractedFields.map((field) => (
                     <div
                       key={field.label}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-3.5"
                     >
                       <div>
-                        <p className="text-[11.5px] text-[#8e9098]">
+                        <p className="text-[12px] text-[#8e9098]">
                           {field.label}
                         </p>
-                        <p className="text-[13.5px] font-medium text-[#111214]">
+                        <p className="text-[14px] font-medium text-[#111214] mt-0.5">
                           {field.value}
                         </p>
                       </div>
-                      <div>
-                        {field.matchesReference ? (
-                          <StatusPill tone="emerald">
-                            <CheckCircleIcon className="h-3.5 w-3.5" />
-                            Consistent (Demo)
-                          </StatusPill>
-                        ) : (
-                          <StatusPill tone="coral">
-                            <AlertTriangleIcon className="h-3.5 w-3.5" />
-                            {field.note ?? "Mismatch"}
-                          </StatusPill>
-                        )}
-                      </div>
+                      <span
+                        className={`text-[12.5px] font-medium ${
+                          field.matchesReference
+                            ? "text-[#8e9098]"
+                            : "text-[#c8372d]"
+                        }`}
+                      >
+                        {field.matchesReference
+                          ? "Matches baseline"
+                          : field.note ?? "Differs from baseline"}
+                      </span>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Correction Guidance Strip */}
-            <div className="rounded-2xl bg-[#0e0f12] text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* Recommended Next Step */}
+            <div className="pt-4 border-t border-black/[0.045] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#93c5fd]">
-                  Correction Guidance
+                <p className="text-[12px] font-medium text-[#8e9098]">
+                  Recommended Next Step
                 </p>
-                <p className="text-[13px] text-white/90 mt-0.5 leading-snug">
+                <p className="text-[13.5px] text-[#111214] mt-0.5 leading-relaxed">
                   {selectedDoc.recommendedAction}
                 </p>
               </div>
-              {selectedDoc.status === "mismatch" ||
-              selectedDoc.status === "missing" ? (
+              {isSelectedBlocker ? (
                 <Link
                   href="/rescue"
-                  className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white text-[#111214] px-4 py-2 text-[12px] font-semibold hover:bg-[#eff6ff] transition-colors"
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#111214] text-white px-5 py-2.5 text-[12.5px] font-medium hover:bg-[#2563eb] transition-colors"
                 >
                   Prepare Clarification
                   <ArrowRightIcon className="h-3.5 w-3.5" />

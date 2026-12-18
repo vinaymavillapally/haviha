@@ -3,12 +3,12 @@
 :root {
   --canvas: #f4f5f7;
   --surface: #ffffff;
+  --surface-subtle: #f8f9fb;
   --surface-muted: #f2f3f5;
   --ink: #111214;
   --ink-secondary: #52555d;
   --ink-muted: #8e9098;
-  --border-subtle: rgba(17, 18, 20, 0.06);
-  --border-strong: rgba(17, 18, 20, 0.12);
+  --hairline: rgba(17, 18, 20, 0.055);
 
   /* Approved Blue Gradient Palette */
   --navy-deep: #102b55;
@@ -16,17 +16,12 @@
   --blue-electric: #3b82f6;
   --blue-soft: #93c5fd;
 
-  /* Semantic Verification & Protection Tokens */
+  /* Semantic Status (restrained) */
   --cobalt: #2563eb;
-  --cobalt-soft: #eff6ff;
-  --emerald: #15803d;
-  --emerald-soft: #ecfdf3;
-  --amber: #b45309;
-  --amber-soft: #fff4eb;
-  --coral: #d93829;
-  --coral-soft: #fef2f2;
+  --emerald: #1f7a4c;
+  --coral: #c8372d;
 
-  /* Reference Typography Stacks (SF Pro Display / SF Pro Text) */
+  /* SF Pro Typography Stacks */
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
   --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
 }
@@ -55,7 +50,7 @@ body {
   font-family: var(--font-text);
 }
 
-/* Faithful blue atmospheric gradient matching reference direction, glow & bottom fade */
+/* Continuous blue atmospheric gradient matching reference direction & fade */
 .hero-blue-horizon {
   background:
     linear-gradient(
@@ -102,6 +97,21 @@ body {
     );
 }
 
+/* Reference card surface: pure white, 24px radius, whisper-soft shadow, zero harsh borders */
+.ref-card {
+  background-color: var(--surface);
+  border-radius: 24px;
+  box-shadow: 0 2px 18px -4px rgba(16, 43, 85, 0.045);
+}
+
+/* Reference segmented white pill track with crisp black active capsule */
+.ref-pill-track {
+  background-color: #ffffff;
+  border-radius: 9999px;
+  padding: 4px;
+  box-shadow: 0 2px 12px -2px rgba(17, 18, 20, 0.05);
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -109,26 +119,6 @@ body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
-}
-
-/* Reference card geometry, borders & diffused shadows */
-.ref-card {
-  background-color: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 20px;
-  box-shadow:
-    0 1px 2px rgba(16, 43, 85, 0.03),
-    0 12px 32px -16px rgba(16, 43, 85, 0.1);
-}
-
-/* Compatibility alias for secondary routes */
-.editorial-card {
-  background-color: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 20px;
-  box-shadow:
-    0 1px 2px rgba(16, 43, 85, 0.03),
-    0 12px 32px -16px rgba(16, 43, 85, 0.1);
 }
 
 .tabular-nums {
