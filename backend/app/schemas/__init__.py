@@ -10,6 +10,12 @@ from app.schemas.application import (
     ApplicationUpdate,
 )
 from app.schemas.document import DocumentCreate, DocumentRead, DocumentUpdate
+from app.schemas.eligibility import (
+    EligibilityEvaluateRequest,
+    EligibilityEvaluateResponse,
+    EligibilityStudentInput,
+    SchemeEligibilityResult,
+)
 from app.schemas.health import HealthResponse
 from app.schemas.scholarship import (
     ScholarshipCreate,
@@ -35,7 +41,11 @@ __all__ = [
     "DocumentCreate",
     "DocumentRead",
     "DocumentUpdate",
+    "EligibilityEvaluateRequest",
+    "EligibilityEvaluateResponse",
+    "EligibilityStudentInput",
     "HealthResponse",
+    "SchemeEligibilityResult",
     "ScholarshipCreate",
     "ScholarshipCriterionRead",
     "ScholarshipListResponse",

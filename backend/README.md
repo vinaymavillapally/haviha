@@ -89,3 +89,81 @@ cd backend
 - `GET /api/applications` — List tracked applications (`limit`, `offset`, `student_id`, `scholarship_id`, `status`)
 - `GET /api/applications/{application_id}` — Fetch application details with ordered status `events`
 - `PATCH /api/applications/{application_id}/status` — Transition application status and record an `ApplicationEvent` in the same transaction
+- `POST /api/eligibility/evaluate` — Deterministically evaluate a student profile against all verified database scholarships and recommend eligible/review alternatives
+
+## Smart Eligibility Engine (`POST /api/eligibility/evaluate`)
+
+Evaluates a student profile against verified database scholarships (`scholarships` + `scholarship_eligibility_criteria`) using deterministic Python rules (no LLM).
+
+### Decision Meanings
+
+- `eligible`: Every mandatory known criterion passes, zero required student inputs are missing, and the scheme has no unconfirmed criteria or registration windows.
+- `not_eligible`: At least one confirmed mandatory criterion fails (e.g., category mismatch, income exceeding ceiling, unsupported/excluded course or quota, closed/expired deadline).
+- `needs_review`: No mandatory rule has failed, but either required student details are missing (e.g., income, Rural/Urban location, foreign university offer) or the scheme carries `partially_verified` / `requires_confirmation` rules. Unknown criteria are never treated as a pass.
+
+### Request Example
+
+```json
+{
+  "student_profile": {
+    "state": "Telangana",
+    "category": "BC-B",
+    "annual_family_income": 140000,
+    "location_type": "Rural",
+    "course": "B.Tech CSE",
+    "education_level": "Undergraduate Engineering",
+    "current_year": 2,
+    "admission_type": "Convener"
+  },
+  "selected_scholarship_id": 1
+}
+```
+
+### Response Example
+
+```json
+{
+  "evaluation_date": "2026-12-19",
+  "selected_scholarship": {
+    "scholarship_id": 1,
+    "scholarship_name": "Telangana ePASS Post-Matric Scholarship (SC)",
+    "provider": "Scheduled Castes Development Department, Government of Telangana",
+    "overall_status": "not_eligible",
+    "matched_criteria": [
+      "Registration window is open through 2027-03-31 (portal intake availability does not guarantee eligibility or approval).",
+      "Domicile state matches (Telangana)."
+    ],
+    "failed_criteria": [
+      "Category mismatch: scheme criteria cover [SC], not 'BC-B'."
+    ],
+    "missing_information": [],
+    "unverified_criteria": [],
+    "explanation": "You are not eligible for Telangana ePASS Post-Matric Scholarship (SC) because: Category mismatch: scheme criteria cover [SC], not 'BC-B'.",
+    "official_url": "https://telanganaepass.cgg.gov.in/epassonlinelinks.do",
+    "source_url": "https://telanganaepass.cgg.gov.in/WhoareEligible.do",
+    "source_title": "Telangana ePASS Official Portal — Post-Matric Registration Links (2026-27), WhoareEligible.do & CoursesOffered.do",
+    "verification_status": "verified",
+    "verified_at": "2026-12-19",
+    "academic_year": "2026-27",
+    "application_deadline": "2027-03-31",
+    "application_status": "open"
+  },
+  "eligible_alternatives": [
+    {
+      "scholarship_id": 3,
+      "scholarship_name": "Telangana ePASS Post-Matric Scholarship (BC)",
+      "overall_status": "eligible",
+      "explanation": "You meet all verified eligibility criteria on record for Telangana ePASS Post-Matric Scholarship (BC). Registration is open until 2027-03-31. Final approval depends on portal document verification, biometric/Aadhaar checks, and 75% quarterly attendance."
+    }
+  ],
+  "review_alternatives": [],
+  "not_eligible_schemes": [],
+  "all_evaluations": []
+}
+```
+
+### Known Limitations
+
+- Attendance (`>= 75%` quarterly), college/institution AISHE recognition, MeeSeva biometric/Aadhaar seeding, and physical document authenticity are not verified here (final authority remains the official Telangana ePASS portal).
+- Schemes marked `partially_verified` (such as Disabled Welfare where medical disability percentage norms are external, Pre-Matric without printed deadlines, and Overseas scholarships without inline G.O. cutoff scores) return `needs_review` rather than `eligible`.
+- Course matching relies on deterministic keyword mapping against ePASS Groups I–IV (`CoursesOffered.do`); uncommon course titles outside mapped patterns fall back to `unsupported` (`not_eligible`) rather than silently passing.
