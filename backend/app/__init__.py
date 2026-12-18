@@ -1,0 +1,1 @@
+"""HAVIHA backend application package."""
