@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.routes.applications import router as applications_router
+from app.api.routes.documents import router as documents_router
 from app.api.routes.eligibility import router as eligibility_router
 from app.api.routes.health import router as health_router
 from app.api.routes.scholarships import router as scholarships_router
@@ -14,3 +15,4 @@ api_router.include_router(students_router)
 api_router.include_router(scholarships_router)
 api_router.include_router(applications_router)
 api_router.include_router(eligibility_router)
+api_router.include_router(documents_router)

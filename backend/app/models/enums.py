@@ -15,13 +15,15 @@ class DocumentType(StrEnum):
 
 
 class DocumentVerificationStatus(StrEnum):
-    """Metadata verification status for a student's document slot."""
+    """Verification status for a student's document record."""
 
     PENDING = "Pending"
     VERIFIED = "Verified"
     MISMATCH = "Mismatch"
     MISSING = "Missing"
+    MISSING_INFORMATION = "Missing information"
     NEEDS_ACTION = "Needs action"
+    NEEDS_REVIEW = "Needs review"
 
 
 class ApplicationStatus(StrEnum):

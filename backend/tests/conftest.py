@@ -3,6 +3,7 @@
 from collections.abc import Generator
 import os
 from pathlib import Path
+import shutil
 import tempfile
 
 import pytest
@@ -10,10 +11,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-# Point DATABASE_URL to an isolated temporary SQLite database before importing app modules.
+# Point DATABASE_URL and UPLOAD_STORAGE_DIR to isolated temp storage before app imports.
 _TEMP_DIR = tempfile.TemporaryDirectory(prefix="haviha_pytest_")
 _TEST_DB_PATH = Path(_TEMP_DIR.name) / "test_haviha.db"
+_TEST_UPLOAD_DIR = Path(_TEMP_DIR.name) / "uploads"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB_PATH.as_posix()}"
+os.environ["UPLOAD_STORAGE_DIR"] = str(_TEST_UPLOAD_DIR)
+os.environ.pop("GEMINI_API_KEY", None)
 
 from app.core.config import get_settings  # noqa: E402
 
@@ -40,6 +44,9 @@ def _clear_all_tables() -> None:
         session.execute(delete(Scholarship))
         session.execute(delete(StudentProfile))
         session.commit()
+    if _TEST_UPLOAD_DIR.exists():
+        shutil.rmtree(_TEST_UPLOAD_DIR, ignore_errors=True)
+    get_settings.cache_clear()
 
 
 @pytest.fixture(scope="session", autouse=True)

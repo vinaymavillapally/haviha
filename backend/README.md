@@ -29,6 +29,11 @@ Configured in `backend/.env` (see `.env.example`):
 - `ENVIRONMENT`: Runtime environment (`development`)
 - `DATABASE_URL`: SQLAlchemy database URL (`sqlite:///./haviha.db`)
 - `CORS_ORIGINS`: Comma-separated allowed frontend origins (`http://localhost:3000,http://127.0.0.1:3000`)
+- `GEMINI_API_KEY`: Backend-only Google Gemini API key (leave empty in `.env.example`; never commit real keys or expose to the frontend)
+- `GEMINI_MODEL`: Gemini Vision model identifier (`gemini-2.5-flash`)
+- `GEMINI_TIMEOUT_SECONDS`: Timeout in seconds for Gemini Vision requests (`30.0`)
+- `UPLOAD_STORAGE_DIR`: Private local directory for uploaded scholarship documents (`storage/documents`)
+- `MAX_UPLOAD_SIZE_BYTES`: Maximum accepted upload size in bytes (`5242880`, i.e., 5 MB)
 
 ## Scholarship Data Sources & Verification Policy
 
@@ -70,7 +75,7 @@ Interactive OpenAPI documentation is available at `http://127.0.0.1:8000/docs`.
 
 ## Running Tests
 
-Tests run against an isolated temporary SQLite database in the OS temp directory (`tests/conftest.py`) and never read or modify `backend/haviha.db`:
+Tests run against an isolated temporary SQLite database and temporary upload directory in the OS temp directory (`tests/conftest.py`), using mocked Gemini responses (`tests/test_documents.py`) so they never make live Gemini calls or read/modify `backend/haviha.db`:
 
 ```powershell
 cd backend
@@ -90,6 +95,11 @@ cd backend
 - `GET /api/applications/{application_id}` — Fetch application details with ordered status `events`
 - `PATCH /api/applications/{application_id}/status` — Transition application status and record an `ApplicationEvent` in the same transaction
 - `POST /api/eligibility/evaluate` — Deterministically evaluate a student profile against all verified database scholarships and recommend eligible/review alternatives
+- `POST /api/documents/upload` — Upload a scholarship document (`multipart/form-data`), extract fields via Gemini Vision, and run deterministic consistency checks
+- `GET /api/documents/{document_id}` — Fetch stored document metadata, extracted fields, and validation findings (never exposes private storage paths)
+- `GET /api/students/{student_id}/documents` — List all documents belonging to a student
+- `POST /api/documents/{document_id}/verify` — Re-run Gemini Vision extraction and deterministic validation on a previously stored document
+- `DELETE /api/documents/{document_id}` — Safely delete a document's private file and database record
 
 ## Smart Eligibility Engine (`POST /api/eligibility/evaluate`)
 
@@ -167,3 +177,36 @@ Evaluates a student profile against verified database scholarships (`scholarship
 - Attendance (`>= 75%` quarterly), college/institution AISHE recognition, MeeSeva biometric/Aadhaar seeding, and physical document authenticity are not verified here (final authority remains the official Telangana ePASS portal).
 - Schemes marked `partially_verified` (such as Disabled Welfare where medical disability percentage norms are external, Pre-Matric without printed deadlines, and Overseas scholarships without inline G.O. cutoff scores) return `needs_review` rather than `eligible`.
 - Course matching relies on deterministic keyword mapping against ePASS Groups I–IV (`CoursesOffered.do`); uncommon course titles outside mapped patterns fall back to `unsupported` (`not_eligible`) rather than silently passing.
+
+## Document Upload & Gemini Vision Verification
+
+Supports six Telangana scholarship document types:
+
+1. `Aadhaar`
+2. `Income certificate`
+3. `Caste certificate`
+4. `SSC memo`
+5. `Bank passbook`
+6. `Fee receipt`
+
+### Architecture & Security Controls
+
+- **Validated private uploads:** Accepts `JPEG`, `PNG`, and `PDF` files up to `5 MB`. Validates file extensions, MIME types, and actual magic-byte file signatures (`storage_service.py`), sanitizes original filenames, generates unique UUID server filenames, rejects path traversal, never overwrites existing uploads, and never mounts `UPLOAD_STORAGE_DIR` as a public route.
+- **Separation of extraction and validation:** Gemini Vision (`google-genai` SDK) extracts structured JSON fields with `{ value, confidence, readable }` metadata. Deterministic Python rules (`document_validation_service.py`) validate cross-document/profile student name consistency, declared vs. certificate income, caste/category alignment, bank holder consistency, IFSC format (`^[A-Z]{4}0[A-Z0-9]{6}$`), and missing/unreadable fields.
+- **Failure resilience:** If `GEMINI_API_KEY` is missing or the Gemini API times out, rate-limits, or returns invalid JSON, the uploaded file and metadata are still saved with status `Needs review` and `analysis_error` populated so `POST /api/documents/{document_id}/verify` can retry later without re-uploading.
+- **Privacy protections:** Never logs document bytes or personal details; Aadhaar extraction retains only the last four digits (`last_four_digits`); Bank Passbook extraction masks account numbers to `XXXX-nnnn`; API responses omit private filesystem paths (`storage_ref`).
+
+### Upload Example (`PowerShell`)
+
+```powershell
+curl.exe -X POST "http://127.0.0.1:8000/api/documents/upload" `
+  -F "student_id=1" `
+  -F "document_type=Bank passbook" `
+  -F "file=@.\sample-passbook.png;type=image/png"
+```
+
+### Document Verification Limitations
+
+- Gemini Vision and Python validation inspect visible text and cross-document consistency only. They do **not** verify government issuance, cryptographic signatures, MeeSeva authenticity, or legal validity.
+- Low AI confidence triggers `needs_review` rather than automatically marking a document as `mismatch`.
+- Certificate age checks flag potentially older certificates for manual portal review unless an authoritative Telangana expiry rule is explicitly configured.

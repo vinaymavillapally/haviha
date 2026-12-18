@@ -9,7 +9,20 @@ from app.schemas.application import (
     ApplicationStatusUpdate,
     ApplicationUpdate,
 )
-from app.schemas.document import DocumentCreate, DocumentRead, DocumentUpdate
+from app.schemas.document import (
+    AadhaarExtraction,
+    BankPassbookExtraction,
+    CasteCertificateExtraction,
+    DocumentCreate,
+    DocumentRead,
+    DocumentUpdate,
+    ExtractedField,
+    FeeReceiptExtraction,
+    IncomeCertificateExtraction,
+    SSCMemoExtraction,
+    ValidationCheckItem,
+    ValidationFindings,
+)
 from app.schemas.eligibility import (
     EligibilityEvaluateRequest,
     EligibilityEvaluateResponse,
@@ -31,6 +44,7 @@ from app.schemas.student import (
 )
 
 __all__ = [
+    "AadhaarExtraction",
     "ApplicationCreate",
     "ApplicationDetailRead",
     "ApplicationEventRead",
@@ -38,9 +52,17 @@ __all__ = [
     "ApplicationRead",
     "ApplicationStatusUpdate",
     "ApplicationUpdate",
+    "BankPassbookExtraction",
+    "CasteCertificateExtraction",
     "DocumentCreate",
     "DocumentRead",
     "DocumentUpdate",
+    "ExtractedField",
+    "FeeReceiptExtraction",
+    "IncomeCertificateExtraction",
+    "SSCMemoExtraction",
+    "ValidationCheckItem",
+    "ValidationFindings",
     "EligibilityEvaluateRequest",
     "EligibilityEvaluateResponse",
     "EligibilityStudentInput",
