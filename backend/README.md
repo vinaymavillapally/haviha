@@ -100,6 +100,7 @@ cd backend
 - `GET /api/students/{student_id}/documents` — List all documents belonging to a student
 - `POST /api/documents/{document_id}/verify` — Re-run Gemini Vision extraction and deterministic validation on a previously stored document
 - `DELETE /api/documents/{document_id}` — Safely delete a document's private file and database record
+- `GET /api/students/{student_id}/health` — Dynamically compute deterministic Application Health Score (0–100), completeness summary, requirement assessment, and correction checklist (optional `?scholarship_id=` filter)
 
 ## Smart Eligibility Engine (`POST /api/eligibility/evaluate`)
 
@@ -210,3 +211,42 @@ curl.exe -X POST "http://127.0.0.1:8000/api/documents/upload" `
 - Gemini Vision and Python validation inspect visible text and cross-document consistency only. They do **not** verify government issuance, cryptographic signatures, MeeSeva authenticity, or legal validity.
 - Low AI confidence triggers `needs_review` rather than automatically marking a document as `mismatch`.
 - Certificate age checks flag potentially older certificates for manual portal review unless an authoritative Telangana expiry rule is explicitly configured.
+
+## Application Health Report (`GET /api/students/{student_id}/health`)
+
+Dynamically computes scholarship application readiness from stored student profiles, tracked applications, verified scholarship metadata, and latest uploaded documents per core document type (`Aadhaar`, `Income certificate`, `Caste certificate`, `SSC memo`, `Bank passbook`, `Fee receipt`). No LLM is used for scoring.
+
+Optional query parameter: `?scholarship_id=<id>` scopes requirement metadata to a specific scholarship scheme (`404` if not found).
+
+### Response Structure
+
+- `student_id`, `student_name`, `scholarship_id`, `scholarship_name`, `application_id`, `application_ids`
+- `document_summary`: `uploaded_documents`, `missing_documents`, `pending_documents`, `verified_documents`, `review_required_documents`, `mismatch_documents`, `not_applicable_documents`, `total_uploaded_records`, and per-slot `documents` details
+- `requirement_assessment`: `evaluation_scope` (`scheme_scoped` or `general_core_baseline`), `mandatory_requirements_known`, `documented_mandatory_documents`, `not_applicable_documents`, `unknown_requirement_documents`, and `limitations`
+- `health_score` (`0`–`100`), `health_status` (`Healthy`, `Needs Attention`, `Critical`), `score_explanation`, and `score_breakdown`
+- `issues`: sorted list (`critical` → `high` → `medium` → `low`) of deterministic findings
+- `correction_checklist`: actionable next steps (`issue`, `severity`, `affected_document`, `recommended_action`, `is_blocking`) derived strictly from recorded evidence
+- `last_evaluated_at`: UTC evaluation timestamp
+
+### Deterministic Scoring Methodology
+
+1. **Applicable Core Slots (`N`):** Evaluates the 6 core HAVIHA document types (`N = 5` if `Caste certificate` is `not_applicable` for an `EBC`/`General`/`OC` student and not uploaded; otherwise `N = 6`). Re-uploading a document type supersedes older records for that slot.
+2. **Slot Weights (`base_completeness_score`, 0–100):**
+   - `Verified`: `1.00` (`100%` of slot weight)
+   - `Needs review` (e.g., low AI confidence or certificate age review): `0.70`
+   - `Pending` (uploaded, awaiting analysis): `0.55`
+   - `Missing information` / `Needs action`: `0.30`
+   - `Mismatch`: `0.10`
+   - `Missing`: `0.00`
+3. **Confirmed Mismatch Penalty:** Deducts `15` points per uploaded document currently in `Mismatch` status, then clamps the final integer score to `[0, 100]`.
+
+### Health Status Meanings
+
+- **`Healthy`**: `health_score >= 80`, zero mismatches, zero pending/review/missing-information documents, and all applicable core slots uploaded.
+- **`Critical`**: `health_score < 50` OR `2+` confirmed document mismatches.
+- **`Needs Attention`**: All intermediate states (for example, `score >= 50` with missing core documents, pending verification, open review flags, or a single mismatch).
+
+### Health Report Limitations
+
+- Where the scholarship database does not contain an authoritative full per-scheme document checklist (such as `Bank passbook` / `Fee receipt` portal mandates, `Disabled Welfare` disability percentage documents, or `Overseas` admission documents), `mandatory_requirements_known` is returned as `false`, unconfirmed slots are marked `unknown`, and missing unconfirmed documents emit non-blocking (`is_blocking: false`) advisories rather than fabricated mandatory rules.
+- Confirmed blocking issues apply only to recorded field mismatches, unreadable/missing required extracted fields, pending verifications, or explicitly documented scheme requirements.
