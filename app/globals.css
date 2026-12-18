@@ -37,6 +37,7 @@
   --shadow-card: 0 1px 2px rgba(17, 17, 17, 0.04), 0 8px 24px -8px rgba(17, 17, 17, 0.06);
   --shadow-raised: 0 1px 3px rgba(17, 17, 17, 0.08);
   --shadow-popover: 0 12px 32px rgba(17, 17, 17, 0.12);
+  --atmos: 1;
 }
 
 @theme inline {
@@ -55,6 +56,12 @@
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
   --color-tint: var(--tint);
+
+  --color-forest-900: #0b3d2a;
+  --color-mint-400: #5eea8f;
+  --color-mint-200: #a8f5c4;
+  --color-teal-400: #3dd6c0;
+  --color-ink-on-wash: #454b48;
 
   --radius-card: 20px;
   --radius-panel: 14px;
@@ -78,6 +85,117 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Suppress default body glow when Overview atmosphere is active */
+body:has([data-overview-atmosphere]) {
+  background-image: none;
+}
+
+/* Overview-only green atmospheric wash */
+.overview-atmosphere {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 640px;
+  pointer-events: none;
+  z-index: 0;
+
+  background:
+    radial-gradient(
+      420px 280px at 82% 2%,
+      color-mix(in oklab, #a8f5c4 calc(var(--atmos) * 55%), transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      520px 340px at 68% 10%,
+      color-mix(in oklab, #3dd6c0 calc(var(--atmos) * 12%), transparent),
+      transparent 72%
+    ),
+    linear-gradient(
+      100deg,
+      color-mix(in oklab, #0b3d2a calc(var(--atmos) * 9%), transparent) 0%,
+      color-mix(in oklab, #5eea8f calc(var(--atmos) * 18%), transparent) 55%,
+      color-mix(in oklab, #5eea8f calc(var(--atmos) * 32%), transparent) 100%
+    );
+
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 38%,
+    rgba(0, 0, 0, 0.4) 72%,
+    transparent 100%
+  );
+}
+
+/* Overview selective glass card with forest-tinted depth & fallback */
+.overview-glass-card {
+  background-color: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    -2px 10px 30px -14px rgba(11, 61, 42, 0.12);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .overview-glass-card {
+    background-color: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+}
+
+/* Overview glass pill surface for secondary hero actions & controls */
+.overview-glass-pill {
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 6px 18px -8px rgba(11, 61, 42, 0.14);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .overview-glass-pill {
+    background-color: rgba(255, 255, 255, 0.74);
+    backdrop-filter: blur(12px) saturate(135%);
+  }
+}
+
+/* Overview solid white tile shadow (no glass effect) */
+.overview-solid-tile {
+  background-color: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    -2px 10px 30px -14px rgba(11, 61, 42, 0.12);
+}
+
+/* Overview Contextual Assistant directional green gradient border */
+.overview-assistant-frame {
+  position: relative;
+  border-radius: 20px;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(94, 234, 143, 0.9),
+    rgba(31, 162, 74, 0.55) 45%,
+    transparent 75%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    -2px 10px 30px -14px rgba(11, 61, 42, 0.12);
+}
+
+.overview-assistant-inner {
+  border-radius: 19px;
+  background-color: rgba(255, 255, 255, 0.95);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .overview-assistant-inner {
+    background-color: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(16px) saturate(140%);
+  }
 }
 
 .font-telugu {

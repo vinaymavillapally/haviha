@@ -19,7 +19,7 @@ export function HeroReadiness() {
 
   return (
     <section aria-label="Scholarship Readiness Hero" className="pt-2 sm:pt-4">
-      <p className="text-[13px]/[18px] text-[#6B716E]">
+      <p className="text-[13px]/[18px] text-[#454B48]">
         Welcome back, {DEMO_STUDENT_CONTEXT.firstName} ·{" "}
         {DEMO_STUDENT_CONTEXT.academicContext}
       </p>
@@ -27,7 +27,7 @@ export function HeroReadiness() {
       <div className="mt-1.5 flex flex-col sm:flex-row sm:items-baseline flex-wrap gap-2 sm:gap-3">
         <h1 className="text-[32px]/[38px] sm:text-[40px]/[44px] lg:text-[44px]/[48px] font-medium tracking-[-0.02em] text-[#111111] tabular-nums">
           {DEMO_READINESS.score}
-          <span className="text-[#8A8F8C]"> / 100</span>{" "}
+          <span className="text-[#454B48]"> / 100</span>{" "}
           <span className="text-[24px]/[32px] sm:text-[32px]/[40px] font-medium text-[#111111]">
             Readiness
           </span>
@@ -35,7 +35,7 @@ export function HeroReadiness() {
 
         <div className="flex flex-wrap items-center gap-3">
           <StatusBadge status="warning" label={DEMO_READINESS.label} size="sm" />
-          <span className="text-[13px]/[18px] text-[#6B716E]">
+          <span className="text-[13px]/[18px] text-[#454B48]">
             {verifiedCount} of {DEMO_DOCUMENTS.length} core documents aligned
           </span>
         </div>
@@ -46,7 +46,7 @@ export function HeroReadiness() {
         <ButtonLink
           href="/eligibility"
           variant="primary"
-          className="snap-start shrink-0"
+          className="snap-start shrink-0 shadow-[0_6px_16px_-6px_rgba(10,10,10,0.45)]"
         >
           <CompassIcon size={18} />
           Check Eligibility
@@ -54,7 +54,7 @@ export function HeroReadiness() {
         <ButtonLink
           href="/documents"
           variant="secondary"
-          className="snap-start shrink-0"
+          className="snap-start shrink-0 overview-glass-pill"
         >
           <DocumentIcon size={18} />
           Verify Documents
@@ -62,7 +62,7 @@ export function HeroReadiness() {
         <ButtonLink
           href="/rescue"
           variant="secondary"
-          className="snap-start shrink-0"
+          className="snap-start shrink-0 overview-glass-pill"
         >
           <RescueNavIcon size={18} />
           Rescue Assistant
@@ -70,7 +70,7 @@ export function HeroReadiness() {
         <ButtonLink
           href="/tracker"
           variant="secondary"
-          className="snap-start shrink-0"
+          className="snap-start shrink-0 overview-glass-pill"
         >
           <TrackerNavIcon size={18} />
           Application Tracker

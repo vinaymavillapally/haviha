@@ -83,7 +83,7 @@ export function CriticalAndActivityCard() {
   return (
     <section
       aria-labelledby="activity-card-heading"
-      className="finvero-card p-4 sm:p-5 flex flex-col justify-between h-full"
+      className="overview-glass-card p-4 sm:p-5 flex flex-col justify-between h-full"
     >
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3 min-h-[44px] mb-4">
@@ -118,7 +118,7 @@ export function CriticalAndActivityCard() {
             {visibleRows.map((row) => (
               <div
                 key={row.id}
-                className="min-h-[56px] px-4 py-2 grid grid-cols-[minmax(0,1fr)_140px_48px] lg:grid-cols-[minmax(0,1fr)_116px_138px_100px_48px] items-center rounded-[14px] hover:bg-[#F9FAF9] transition-colors"
+                className="min-h-[56px] px-4 py-2 grid grid-cols-[minmax(0,1fr)_140px_48px] lg:grid-cols-[minmax(0,1fr)_116px_138px_100px_48px] items-center rounded-[14px] hover:bg-[rgba(94,234,143,0.08)] transition-colors"
               >
                 <div className="min-w-0 pr-3">
                   <p className="text-[14px]/[20px] font-normal text-[#111111] truncate">

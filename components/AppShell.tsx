@@ -46,11 +46,20 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isOverview = pathname === "/";
 
   return (
-    <div className="min-h-screen flex flex-col text-[#111111] overflow-x-clip">
+    <div className="min-h-screen flex flex-col text-[#111111] relative overflow-x-clip">
+      {isOverview ? (
+        <div
+          aria-hidden="true"
+          data-overview-atmosphere
+          className="overview-atmosphere"
+        />
+      ) : null}
+
       {/* Top Bar: 56px mobile, 72px tablet/desktop */}
-      <header className="h-14 sm:h-[72px] px-4 sm:px-6 lg:pl-6 lg:pr-8 flex items-center justify-between gap-3 shrink-0">
+      <header className="relative z-10 h-14 sm:h-[72px] px-4 sm:px-6 lg:pl-6 lg:pr-8 flex items-center justify-between gap-3 shrink-0">
         <Link
           href="/"
           className="inline-flex items-center gap-2.5 rounded-full focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2"
@@ -63,7 +72,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Existing top-right context only (no invented search/bell/settings) */}
         <div className="flex items-center gap-3">
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white border border-[#ECEEEC] px-3 py-1.5 text-[12px]/[16px] font-medium text-[#6B716E] shadow-[0_1px_2px_rgba(17,17,17,0.04)]">
+          <span
+            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px]/[16px] font-medium ${
+              isOverview
+                ? "overview-glass-pill text-[#454B48]"
+                : "bg-white border border-[#ECEEEC] text-[#6B716E] shadow-[0_1px_2px_rgba(17,17,17,0.04)]"
+            }`}
+          >
             <span className="h-2 w-2 rounded-full bg-[#5EEA8F]" />
             Synthetic Demo · Telangana
           </span>
@@ -114,7 +129,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Main Content Area */}
-      <main className="flex-1 sm:ml-[88px] pb-[88px] sm:pb-10">
+      <main className="relative z-10 flex-1 sm:ml-[88px] pb-[88px] sm:pb-10">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-2">
           {children}
         </div>

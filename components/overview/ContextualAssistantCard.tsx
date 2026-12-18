@@ -27,8 +27,9 @@ export function ContextualAssistantCard() {
   return (
     <section
       aria-labelledby="contextual-assistant-heading"
-      className="finvero-card p-4 sm:p-5 flex flex-col justify-between gap-4 h-full"
+      className="overview-assistant-frame h-full"
     >
+      <div className="overview-assistant-inner p-4 sm:p-5 flex flex-col justify-between gap-4 h-full">
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2 min-h-[44px]">
           <h2
@@ -104,11 +105,12 @@ export function ContextualAssistantCard() {
         />
         <Link
           href={activeItem.href}
-          className="inline-flex h-11 sm:h-10 items-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-[14px]/[20px] font-medium text-white hover:bg-[#262626] transition-colors shrink-0"
+          className="inline-flex h-11 sm:h-10 items-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-[14px]/[20px] font-medium text-white shadow-[0_6px_16px_-6px_rgba(10,10,10,0.45)] hover:bg-[#262626] transition-colors shrink-0"
         >
           Open
           <ArrowRightIcon size={16} />
         </Link>
+      </div>
       </div>
     </section>
   );

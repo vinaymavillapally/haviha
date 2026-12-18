@@ -81,13 +81,13 @@ export function ProtectionTilesGrid() {
         </h2>
         <Link
           href="/documents"
-          className="inline-flex items-center h-8 px-2 rounded-full text-[13px]/[18px] font-medium text-[#6B716E] hover:text-[#111111] hover:bg-[#F5F5F5] transition-colors"
+          className="inline-flex items-center h-8 px-2 rounded-full text-[13px]/[18px] font-medium text-[#454B48] hover:text-[#111111] hover:bg-white/60 transition-colors"
         >
           View More
         </Link>
       </div>
 
-      {/* Finvero Asset-Style 2x2 Grid (Slot B) */}
+      {/* Solid white 2x2 tiles (Section 4: keep solid white, no glass effects) */}
       <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 flex-1">
         {tiles.map((tile) => {
           const Icon = tile.icon;
@@ -95,7 +95,7 @@ export function ProtectionTilesGrid() {
             <Link
               key={tile.title}
               href={tile.href}
-              className="finvero-card finvero-card-interactive p-4 min-h-[112px] sm:min-h-[120px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-[#111111]"
+              className="overview-solid-tile finvero-card-interactive p-4 min-h-[112px] sm:min-h-[120px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-[#111111]"
             >
               {/* Top row: 36px circle icon + title/caption + 32px ArrowUpRight circle */}
               <div className="flex items-start justify-between gap-2">

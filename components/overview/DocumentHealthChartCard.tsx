@@ -144,7 +144,7 @@ export function DocumentHealthChartCard() {
   return (
     <section
       aria-labelledby="doc-health-chart-heading"
-      className="finvero-card p-4 sm:p-5 min-h-[300px] flex flex-col justify-between h-full"
+      className="overview-glass-card p-4 sm:p-5 min-h-[300px] flex flex-col justify-between h-full"
     >
       {/* Card Header (Section 2.3 & 5 Slot A) */}
       <div className="flex flex-wrap items-center justify-between gap-3 min-h-[44px] mb-2">
@@ -182,7 +182,7 @@ export function DocumentHealthChartCard() {
       <div className="text-center mt-1 mb-2">
         <p className="text-[24px]/[32px] font-medium tracking-[-0.01em] text-[#111111] tabular-nums">
           {DEMO_READINESS.score}
-          <span className="text-[#8A8F8C]"> / 100</span>
+          <span className="text-[#6B716E]"> / 100</span>
         </p>
       </div>
 
@@ -197,7 +197,7 @@ export function DocumentHealthChartCard() {
             } as React.CSSProperties
           }
         >
-          <div className="rounded-[14px] bg-white border border-[#ECEEEC] px-3 py-2.5 shadow-[0_1px_3px_rgba(17,17,17,0.08)] whitespace-nowrap">
+          <div className="overview-glass-pill rounded-[14px] px-3 py-2.5 whitespace-nowrap">
             <div className="flex items-center gap-2">
               <span className="text-[20px]/[28px] font-medium text-[#111111] tabular-nums">
                 {activeCluster.tooltipValue}
@@ -237,6 +237,9 @@ export function DocumentHealthChartCard() {
                 stroke="#5EEA8F"
                 strokeWidth="2.5"
                 strokeLinecap="round"
+                style={{
+                  filter: "drop-shadow(0 4px 8px rgba(94, 234, 143, 0.35))",
+                }}
               />
             </svg>
 
@@ -262,10 +265,15 @@ export function DocumentHealthChartCard() {
                             : "block"
                         } w-[4px] sm:w-[5px] lg:w-[6px] rounded-t-[3px] transition-colors duration-150 ${
                           isSelected
-                            ? "bg-[#3A3F3C]"
+                            ? ""
                             : "bg-[#E6E9E7] group-hover:bg-[#C6CBC8]"
                         }`}
-                        style={{ height: `${height}%` }}
+                        style={{
+                          height: `${height}%`,
+                          background: isSelected
+                            ? "linear-gradient(180deg, #12261C 0%, #0A0A0A 100%)"
+                            : undefined,
+                        }}
                       />
                     ))}
                   </button>
