@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { m, useReducedMotion } from "motion/react";
 import { ArrowUpRightIcon } from "@/components/Icons";
+import { HAVIHA_EASE } from "@/components/ui/MotionPrimitives";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatusIndicator, type SemanticStatus } from "@/components/ui/StatusPill";
 import {
@@ -73,6 +75,7 @@ const FILTER_OPTIONS = [
 
 export function CriticalAndActivityCard() {
   const [filter, setFilter] = useState<FeedFilter>("all");
+  const prefersReduced = useReducedMotion();
 
   const visibleRows = (
     filter === "all"
@@ -114,7 +117,17 @@ export function CriticalAndActivityCard() {
             <span className="sr-only">Open</span>
           </div>
 
-          <div className="mt-1 space-y-1">
+          <m.div
+            key={filter}
+            initial={{ opacity: 0.4, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={
+              prefersReduced
+                ? { duration: 0 }
+                : { duration: 0.16, ease: HAVIHA_EASE }
+            }
+            className="mt-1 space-y-1"
+          >
             {visibleRows.map((row) => (
               <div
                 key={row.id}
@@ -150,18 +163,28 @@ export function CriticalAndActivityCard() {
                   <Link
                     href={row.href}
                     aria-label={`Open ${row.title}`}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111] hover:bg-[#ECEEEC] transition-colors focus-visible:outline-2 focus-visible:outline-[#111111]"
+                    className="haviha-btn-interactive flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111] hover:bg-[#ECEEEC] focus-visible:outline-2 focus-visible:outline-[#111111]"
                   >
                     <ArrowUpRightIcon size={16} />
                   </Link>
                 </div>
               </div>
             ))}
-          </div>
+          </m.div>
         </div>
 
         {/* Mobile List Cards (< 768px) per Section 2.7 */}
-        <div className="md:hidden space-y-2">
+        <m.div
+          key={`mobile-${filter}`}
+          initial={{ opacity: 0.4, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={
+            prefersReduced
+              ? { duration: 0 }
+              : { duration: 0.16, ease: HAVIHA_EASE }
+          }
+          className="md:hidden space-y-2"
+        >
           {visibleRows.map((row) => (
             <Link
               key={row.id}
@@ -188,7 +211,7 @@ export function CriticalAndActivityCard() {
               </div>
             </Link>
           ))}
-        </div>
+        </m.div>
       </div>
 
       <div className="mt-3 pt-2 flex justify-end">

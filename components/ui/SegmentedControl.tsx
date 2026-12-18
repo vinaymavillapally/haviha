@@ -1,6 +1,9 @@
 "use client";
 
-export interface SegmentedOption<T extends string> {
+import { useId } from "react";
+import { m, useReducedMotion } from "motion/react";
+
+export interface SegmentOption<T extends string> {
   id: T;
   label: string;
 }
@@ -12,12 +15,15 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   className = "",
 }: {
-  options: readonly SegmentedOption<T>[];
+  options: readonly SegmentOption<T>[];
   value: T;
   onChange: (next: T) => void;
   ariaLabel: string;
   className?: string;
 }) {
+  const pillId = useId();
+  const prefersReduced = useReducedMotion();
+
   return (
     <div
       role="tablist"
@@ -33,13 +39,28 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.id)}
-            className={`h-[30px] shrink-0 whitespace-nowrap rounded-full px-2.5 sm:px-3.5 text-[12px] sm:text-[13px]/[18px] font-medium transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2 ${
-              active
-                ? "bg-white text-[#111111] shadow-[0_1px_3px_rgba(17,17,17,0.08)]"
-                : "text-[#6B716E] hover:text-[#111111]"
+            className={`relative h-[30px] shrink-0 whitespace-nowrap rounded-full px-2.5 sm:px-3.5 text-[12px] sm:text-[13px]/[18px] font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2 ${
+              active ? "text-[#111111]" : "text-[#6B716E] hover:text-[#111111]"
             }`}
           >
-            {opt.label}
+            {active && (
+              <m.span
+                layoutId={`segment-pill-${pillId}`}
+                transition={
+                  prefersReduced
+                    ? { duration: 0 }
+                    : {
+                        type: "spring",
+                        stiffness: 440,
+                        damping: 36,
+                        mass: 0.75,
+                      }
+                }
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full bg-white shadow-[0_1px_3px_rgba(17,17,17,0.08)]"
+              />
+            )}
+            <span className="relative z-10">{opt.label}</span>
           </button>
         );
       })}

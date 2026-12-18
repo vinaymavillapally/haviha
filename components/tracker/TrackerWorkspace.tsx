@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { m, useReducedMotion } from "motion/react";
 import {
   ArrowUpRightIcon,
   RescueNavIcon,
@@ -8,6 +9,7 @@ import {
 } from "@/components/Icons";
 import { ButtonLink } from "@/components/ui/Button";
 import { DetailDrawer } from "@/components/ui/DetailDrawer";
+import { FadeInSection, HAVIHA_EASE } from "@/components/ui/MotionPrimitives";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   STATUS_TOKENS,
@@ -50,6 +52,7 @@ function mapStageStatus(stage: ApplicationStage): SemanticStatus {
 }
 
 export function TrackerWorkspace() {
+  const prefersReduced = useReducedMotion();
   const [stageFilter, setStageFilter] = useState<FilterStage>("All");
   const [query, setQuery] = useState<string>("");
   const [selectedApp, setSelectedApp] =
@@ -96,6 +99,7 @@ export function TrackerWorkspace() {
       </div>
 
       {/* Applications Table Card (Section 9 Row 2) */}
+      <FadeInSection>
       <section
         aria-label="Tracked applications"
         className="finvero-card p-4 sm:p-5 space-y-4"
@@ -167,7 +171,17 @@ export function TrackerWorkspace() {
                 <span className="sr-only">Details</span>
               </div>
 
-              <div className="mt-1 space-y-1">
+              <m.div
+                key={`desktop-${stageFilter}`}
+                initial={{ opacity: 0.4, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={
+                  prefersReduced
+                    ? { duration: 0 }
+                    : { duration: 0.16, ease: HAVIHA_EASE }
+                }
+                className="mt-1 space-y-1"
+              >
                 {visibleApps.map((app) => {
                   const status = mapStageStatus(app.stage);
                   const shortPortal = getShortPortalLabel(app.portalContext);
@@ -212,7 +226,7 @@ export function TrackerWorkspace() {
                             setSelectedApp(app);
                           }}
                           aria-label={`Inspect ${app.schemeName}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111] hover:bg-[#ECEEEC] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111]"
+                          className="haviha-btn-interactive flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111] hover:bg-[#ECEEEC] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111]"
                         >
                           <ArrowUpRightIcon size={16} />
                         </button>
@@ -220,11 +234,21 @@ export function TrackerWorkspace() {
                     </div>
                   );
                 })}
-              </div>
+              </m.div>
             </div>
 
             {/* Mobile List Cards (< 768px) with 4px left status stripe */}
-            <div className="md:hidden space-y-2">
+            <m.div
+              key={`mobile-${stageFilter}`}
+              initial={{ opacity: 0.4, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : { duration: 0.16, ease: HAVIHA_EASE }
+              }
+              className="md:hidden space-y-2"
+            >
               {visibleApps.map((app) => {
                 const status = mapStageStatus(app.stage);
                 const dotColor = STATUS_TOKENS[status].dot;
@@ -257,12 +281,14 @@ export function TrackerWorkspace() {
                   </button>
                 );
               })}
-            </div>
+            </m.div>
           </>
         )}
       </section>
+      </FadeInSection>
 
       {/* Application & Verification History Card (Standard 2.3 card below) */}
+      <FadeInSection delay={0.05}>
       <section
         aria-labelledby="tracker-history-heading"
         className="finvero-card p-4 sm:p-5 space-y-4"
@@ -310,6 +336,7 @@ export function TrackerWorkspace() {
           })}
         </div>
       </section>
+      </FadeInSection>
 
       {/* Detail Drawer (440px Desktop) / Bottom Sheet (90vh Mobile) */}
       <DetailDrawer

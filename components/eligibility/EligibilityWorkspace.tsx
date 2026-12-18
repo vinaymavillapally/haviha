@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { m, useReducedMotion } from "motion/react";
 import {
   ArrowRightIcon,
   CompassIcon,
@@ -9,6 +10,12 @@ import {
   SuccessIcon,
 } from "@/components/Icons";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import {
+  FadeInSection,
+  HAVIHA_EASE,
+  staggerContainerVariants,
+  staggerItemVariants,
+} from "@/components/ui/MotionPrimitives";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatusBadge } from "@/components/ui/StatusPill";
 import { DEMO_OPPORTUNITIES } from "@/lib/demo-data";
@@ -33,6 +40,7 @@ const VIEW_TABS = [
 
 export function EligibilityWorkspace() {
   const searchParams = useSearchParams();
+  const prefersReduced = useReducedMotion();
   const initialTab =
     searchParams.get("tab") === "alternatives" ? "alternatives" : "all";
 
@@ -98,7 +106,8 @@ export function EligibilityWorkspace() {
       {/* 4 / 8 Column Split (Approved Decision 3) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Form / Profile Card (4 cols, Section 2.4 radio rows) */}
-        <aside className="lg:col-span-4 finvero-card p-4 sm:p-6 space-y-6">
+        <FadeInSection className="lg:col-span-4">
+        <aside className="finvero-card p-4 sm:p-6 space-y-6">
           <div className="flex items-center justify-between gap-2 min-h-[44px]">
             <h2 className="text-[16px]/[24px] font-medium text-[#111111]">
               Student Profile
@@ -122,7 +131,7 @@ export function EligibilityWorkspace() {
                       key={level}
                       type="button"
                       onClick={() => setCourseFilter(level)}
-                      className={`w-full h-12 rounded-[14px] border px-4 flex items-center justify-between text-[14px]/[20px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
+                      className={`w-full h-12 rounded-[14px] border px-4 flex items-center justify-between text-[14px]/[20px] transition-all duration-150 active:scale-[0.99] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
                         selected
                           ? "border-[#0A0A0A] bg-[#E3FAEA] font-medium text-[#111111]"
                           : "border-[#DADEDB] bg-white text-[#111111] hover:bg-[#F9FAF9]"
@@ -160,7 +169,7 @@ export function EligibilityWorkspace() {
                       key={dom}
                       type="button"
                       onClick={() => setDomicileFilter(dom)}
-                      className={`w-full h-12 rounded-[14px] border px-4 flex items-center justify-between text-[14px]/[20px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
+                      className={`w-full h-12 rounded-[14px] border px-4 flex items-center justify-between text-[14px]/[20px] transition-all duration-150 active:scale-[0.99] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
                         selected
                           ? "border-[#0A0A0A] bg-[#E3FAEA] font-medium text-[#111111]"
                           : "border-[#DADEDB] bg-white text-[#111111] hover:bg-[#F9FAF9]"
@@ -198,7 +207,7 @@ export function EligibilityWorkspace() {
                       key={cat}
                       type="button"
                       onClick={() => setCategoryTag(cat)}
-                      className={`w-full h-12 rounded-[14px] border px-4 flex items-center justify-between text-[14px]/[20px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
+                      className={`w-full h-12 rounded-[14px] border px-4 flex items-center justify-between text-[14px]/[20px] transition-all duration-150 active:scale-[0.99] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
                         selected
                           ? "border-[#0A0A0A] bg-[#E3FAEA] font-medium text-[#111111]"
                           : "border-[#DADEDB] bg-white text-[#111111] hover:bg-[#F9FAF9]"
@@ -233,11 +242,13 @@ export function EligibilityWorkspace() {
             </Button>
           </div>
         </aside>
+        </FadeInSection>
 
         {/* Right Results Column (8 cols) */}
+        <FadeInSection delay={0.05} className="lg:col-span-8">
         <section
           aria-label="Eligibility results"
-          className="lg:col-span-8 space-y-4"
+          className="space-y-4"
         >
           {/* Segmented View Bar */}
           <div className="finvero-card p-4 flex flex-wrap items-center justify-between gap-3">
@@ -253,7 +264,17 @@ export function EligibilityWorkspace() {
           </div>
 
           {filtered.length === 0 ? (
-            <div className="finvero-mint-card p-8 min-h-[240px] flex flex-col items-center justify-center text-center gap-3">
+            <m.div
+              key={`empty-${viewTab}-${courseFilter}-${domicileFilter}`}
+              initial={{ opacity: 0.4, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : { duration: 0.16, ease: HAVIHA_EASE }
+              }
+              className="finvero-mint-card p-8 min-h-[240px] flex flex-col items-center justify-center text-center gap-3"
+            >
               <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#111111]">
                 <CompassIcon size={24} />
               </span>
@@ -267,14 +288,36 @@ export function EligibilityWorkspace() {
               <Button type="button" variant="secondary" onClick={resetFilters}>
                 Reset Filters
               </Button>
-            </div>
+            </m.div>
           ) : (
-            <div className="space-y-4">
+            <m.div
+              key={`results-${viewTab}-${courseFilter}-${domicileFilter}`}
+              initial="hidden"
+              animate="visible"
+              variants={
+                prefersReduced
+                  ? { hidden: {}, visible: { transition: { staggerChildren: 0 } } }
+                  : staggerContainerVariants
+              }
+              className="space-y-4"
+            >
               {filtered.map((opp) => {
                 const isPrimary = opp.kind === "Primary Match";
                 return (
-                  <article
+                  <m.article
                     key={opp.id}
+                    variants={
+                      prefersReduced
+                        ? {
+                            hidden: { opacity: 0, y: 8 },
+                            visible: {
+                              opacity: 1,
+                              y: 0,
+                              transition: { duration: 0 },
+                            },
+                          }
+                        : staggerItemVariants
+                    }
                     className={`p-5 sm:p-6 space-y-4 ${
                       isPrimary
                         ? "finvero-mint-card"
@@ -341,12 +384,13 @@ export function EligibilityWorkspace() {
                         </ButtonLink>
                       </div>
                     </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
+                  </m.article>
+                  );
+                })}
+              </m.div>
+            )}
         </section>
+        </FadeInSection>
       </div>
     </div>
   );

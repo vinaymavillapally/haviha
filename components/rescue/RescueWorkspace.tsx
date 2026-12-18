@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
   ArrowUpRightIcon,
   CaretDownIcon,
@@ -13,6 +14,7 @@ import {
 } from "@/components/Icons";
 import { Button } from "@/components/ui/Button";
 import { DetailDrawer } from "@/components/ui/DetailDrawer";
+import { FadeInSection, HAVIHA_EASE } from "@/components/ui/MotionPrimitives";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatusBadge } from "@/components/ui/StatusPill";
 import { DEMO_RESCUE_SCENARIOS } from "@/lib/demo-data";
@@ -25,6 +27,7 @@ const LANGUAGE_OPTIONS = [
 ] as const;
 
 export function RescueWorkspace() {
+  const prefersReduced = useReducedMotion();
   const [scenarioId, setScenarioId] = useState<string>(
     DEMO_RESCUE_SCENARIOS[0].id
   );
@@ -173,22 +176,37 @@ export function RescueWorkspace() {
           <span>Issue &amp; Next Actions — {activeScenario.applicationName}</span>
           <CaretDownIcon
             size={18}
-            className={`transition-transform duration-150 ${
+            className={`transition-transform duration-200 ${
               tabletContextOpen ? "rotate-180" : ""
             }`}
           />
         </button>
-        {tabletContextOpen ? (
-          <div className="px-5 pb-5 pt-2 border-t border-[#ECEEEC]">
-            {renderContextDetails()}
-          </div>
-        ) : null}
+        <AnimatePresence initial={false}>
+          {tabletContextOpen ? (
+            <m.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : { duration: 0.22, ease: HAVIHA_EASE }
+              }
+              className="overflow-hidden"
+            >
+              <div className="px-5 pb-5 pt-2 border-t border-[#ECEEEC]">
+                {renderContextDetails()}
+              </div>
+            </m.div>
+          ) : null}
+        </AnimatePresence>
       </div>
 
       {/* Form-to-Output Two-Column Workspace (Section 8) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left: Form + Context Card (5 cols on desktop) */}
-        <aside className="lg:col-span-5 space-y-5">
+        <FadeInSection className="lg:col-span-5">
+        <aside className="space-y-5">
           {/* Scenario Selector Form (Section 2.4) */}
           <div className="finvero-card p-4 sm:p-6 space-y-5">
             <div className="flex items-center justify-between gap-2 min-h-[44px]">
@@ -208,7 +226,7 @@ export function RescueWorkspace() {
                     key={item.id}
                     type="button"
                     onClick={() => setScenarioId(item.id)}
-                    className={`w-full text-left rounded-[14px] border px-4 py-3 flex items-start justify-between gap-3 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
+                    className={`w-full text-left rounded-[14px] border px-4 py-3 flex items-start justify-between gap-3 transition-all duration-150 active:scale-[0.99] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
                       selected
                         ? "border-[#0A0A0A] bg-[#E3FAEA]"
                         : "border-[#DADEDB] bg-white hover:bg-[#F9FAF9]"
@@ -268,14 +286,27 @@ export function RescueWorkspace() {
             <h2 className="text-[16px]/[24px] font-medium text-[#111111]">
               Issue &amp; Next Actions
             </h2>
-            {renderContextDetails()}
+            <m.div
+              key={activeScenario.id}
+              initial={{ opacity: 0.4, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : { duration: 0.16, ease: HAVIHA_EASE }
+              }
+            >
+              {renderContextDetails()}
+            </m.div>
           </div>
         </aside>
+        </FadeInSection>
 
         {/* Right: Letter Output Card (7 cols) */}
+        <FadeInSection delay={0.05} className="lg:col-span-7">
         <section
           aria-label="Grievance letter generator"
-          className="lg:col-span-7 finvero-card overflow-hidden flex flex-col"
+          className="finvero-card overflow-hidden flex flex-col"
         >
           {/* Card Header (64px) */}
           <div className="h-14 sm:h-16 px-4 sm:px-6 border-b border-[#ECEEEC] flex items-center justify-between gap-3">
@@ -324,22 +355,33 @@ export function RescueWorkspace() {
           {/* Letter Stationery Panel (Section 8) */}
           <div className="p-4 sm:p-6 space-y-4">
             <div className="rounded-[14px] border border-[#DADEDB] bg-white p-4 sm:p-6 max-w-[640px] mx-auto">
-              <textarea
-                aria-label="Grievance letter draft"
-                value={currentLetter}
-                onChange={(e) =>
-                  setEditedLetters((prev) => ({
-                    ...prev,
-                    [letterKey]: e.target.value,
-                  }))
+              <m.div
+                key={`${activeScenario.id}-${language}`}
+                initial={{ opacity: 0.4, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={
+                  prefersReduced
+                    ? { duration: 0 }
+                    : { duration: 0.16, ease: HAVIHA_EASE }
                 }
-                rows={18}
-                className={`w-full resize-y bg-transparent text-[#111111] focus:outline-none ${
-                  language === "te"
-                    ? "font-telugu text-[16px]/[30px]"
-                    : "text-[15px]/[26px]"
-                }`}
-              />
+              >
+                <textarea
+                  aria-label="Grievance letter draft"
+                  value={currentLetter}
+                  onChange={(e) =>
+                    setEditedLetters((prev) => ({
+                      ...prev,
+                      [letterKey]: e.target.value,
+                    }))
+                  }
+                  rows={18}
+                  className={`w-full resize-y bg-transparent text-[#111111] focus:outline-none ${
+                    language === "te"
+                      ? "font-telugu text-[16px]/[30px]"
+                      : "text-[15px]/[26px]"
+                  }`}
+                />
+              </m.div>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 max-w-[640px] mx-auto">
@@ -382,6 +424,7 @@ export function RescueWorkspace() {
             </div>
           </div>
         </section>
+        </FadeInSection>
       </div>
 
       {/* Mobile Context Bottom Sheet */}

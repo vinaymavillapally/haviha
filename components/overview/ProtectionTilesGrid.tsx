@@ -95,12 +95,12 @@ export function ProtectionTilesGrid() {
             <Link
               key={tile.title}
               href={tile.href}
-              className="overview-solid-tile finvero-card-interactive p-4 min-h-[112px] sm:min-h-[120px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-[#111111]"
+              className="group overview-solid-tile finvero-card-interactive p-4 min-h-[112px] sm:min-h-[120px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-[#111111]"
             >
               {/* Top row: 36px circle icon + title/caption + 32px ArrowUpRight circle */}
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-0 min-w-0">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111] transition-colors group-hover:bg-[#E3FAEA]">
                     <Icon size={18} />
                   </span>
                   <div className="sm:ml-2.5 min-w-0">
@@ -115,7 +115,7 @@ export function ProtectionTilesGrid() {
 
                 <span
                   aria-hidden="true"
-                  className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111]"
+                  className="overview-tile-arrow flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111] transition-transform duration-150 group-hover:translate-x-[1px] group-hover:-translate-y-[1px]"
                 >
                   <ArrowUpRightIcon size={16} />
                 </span>

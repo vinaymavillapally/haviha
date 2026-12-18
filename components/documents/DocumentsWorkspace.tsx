@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
   ArrowRightIcon,
   CaretDownIcon,
@@ -13,6 +14,7 @@ import {
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { DetailDrawer } from "@/components/ui/DetailDrawer";
 import { MintArcCard } from "@/components/ui/MintArcCard";
+import { FadeInSection, HAVIHA_EASE } from "@/components/ui/MotionPrimitives";
 import {
   StatusBadge,
   StatusIndicator,
@@ -39,6 +41,7 @@ function mapDocStatus(status: VerificationStatus): {
 
 export function DocumentsWorkspace() {
   const searchParams = useSearchParams();
+  const prefersReduced = useReducedMotion();
   const paramDoc = searchParams.get("doc") as CoreDocumentId | null;
   const initialDoc =
     DEMO_DOCUMENTS.find((d) => d.id === paramDoc)?.id ?? "aadhaar";
@@ -239,9 +242,9 @@ export function DocumentsWorkspace() {
           setIsDragOver(false);
           stageFile(targetDoc.id, e.dataTransfer.files);
         }}
-        className={`min-h-[140px] sm:min-h-[160px] rounded-[20px] border-[1.5px] border-dashed p-4 sm:p-6 flex flex-col items-center justify-center text-center gap-2.5 transition-colors ${
+        className={`min-h-[140px] sm:min-h-[160px] rounded-[20px] border-[1.5px] border-dashed p-4 sm:p-6 flex flex-col items-center justify-center text-center gap-2.5 transition-all duration-200 ${
           isDragOver
-            ? "border-[#5EEA8F] bg-[#E3FAEA]"
+            ? "border-[#5EEA8F] bg-[#E3FAEA] scale-[1.008]"
             : "border-[#DADEDB] bg-white"
         }`}
       >
@@ -281,6 +284,7 @@ export function DocumentsWorkspace() {
       </section>
 
       {/* Row 2: Documents Table (8 cols) + Verification Summary Arc (4 cols) */}
+      <FadeInSection delay={0.05}>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <section
           aria-label="Core documents verification list"
@@ -367,7 +371,7 @@ export function DocumentsWorkspace() {
                         >
                           <CaretDownIcon
                             size={16}
-                            className={`transition-transform duration-150 ${
+                            className={`transition-transform duration-200 ${
                               isExpanded ? "rotate-180" : ""
                             }`}
                           />
@@ -376,11 +380,25 @@ export function DocumentsWorkspace() {
                     </div>
 
                     {/* Inline Row Expansion (Section 7) */}
-                    {isExpanded ? (
-                      <div className="mx-2 mt-2 mb-3 rounded-[14px] bg-[#F5F5F5] p-4">
-                        {renderDetailBody(doc)}
-                      </div>
-                    ) : null}
+                    <AnimatePresence initial={false}>
+                      {isExpanded ? (
+                        <m.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={
+                            prefersReduced
+                              ? { duration: 0 }
+                              : { duration: 0.22, ease: HAVIHA_EASE }
+                          }
+                          className="overflow-hidden"
+                        >
+                          <div className="mx-2 mt-2 mb-3 rounded-[14px] bg-[#F5F5F5] p-4">
+                            {renderDetailBody(doc)}
+                          </div>
+                        </m.div>
+                      ) : null}
+                    </AnimatePresence>
                   </div>
                 );
               })}
@@ -451,6 +469,7 @@ export function DocumentsWorkspace() {
           />
         </div>
       </div>
+      </FadeInSection>
 
       {/* Mobile Bottom Sheet Detail Drawer */}
       <DetailDrawer

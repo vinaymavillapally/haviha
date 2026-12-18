@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { m, useReducedMotion } from "motion/react";
 import { ArrowUpRightIcon } from "@/components/Icons";
 import { ButtonLink } from "@/components/ui/Button";
+import { HAVIHA_EASE } from "@/components/ui/MotionPrimitives";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatusBadge, type SemanticStatus } from "@/components/ui/StatusPill";
 import { DEMO_READINESS } from "@/lib/demo-data";
@@ -117,6 +119,7 @@ function buildSmoothPath(points: { x: number; y: number }[]) {
 export function DocumentHealthChartCard() {
   const [selectedId, setSelectedId] = useState<CoreDocumentId>("aadhaar");
   const [filterMode, setFilterMode] = useState<"all" | "blockers">("all");
+  const prefersReduced = useReducedMotion();
 
   const visibleClusters =
     filterMode === "blockers"
@@ -134,6 +137,13 @@ export function DocumentHealthChartCard() {
     visibleClusters.length <= 1
       ? 50
       : ((activeIdx + 0.5) / visibleClusters.length) * 100;
+
+  const tooltipPositionClass =
+    visibleClusters.length > 2 && activeIdx === 0
+      ? "sm:inset-x-auto sm:left-0 sm:translate-x-0"
+      : visibleClusters.length > 2 && activeIdx === visibleClusters.length - 1
+        ? "sm:inset-x-auto sm:left-auto sm:right-0 sm:translate-x-0"
+        : "sm:inset-x-auto sm:left-[var(--tip-left)] sm:-translate-x-1/2";
 
   const trendPoints = visibleClusters.map((c, idx) => ({
     x: ((idx + 0.5) / visibleClusters.length) * 600,
@@ -187,30 +197,41 @@ export function DocumentHealthChartCard() {
       </div>
 
       {/* Finvero Bar + Smooth Mint Line Overlay Plot (220px desktop / 200px mobile) */}
-      <div className="relative mt-2 pt-14">
+      <div className="relative mt-2 pt-16 sm:pt-14">
         {/* Tooltip Card (Section 5 Slot A) */}
         <div
-          className="absolute top-0 left-1/2 -translate-x-1/2 sm:left-[var(--tip-left)] z-10 transition-all duration-150 pointer-events-none"
+          className={`absolute top-0 inset-x-0 flex justify-center sm:block z-10 transition-all duration-200 ease-out pointer-events-none px-1 sm:px-0 ${tooltipPositionClass}`}
           style={
             {
-              "--tip-left": `${Math.min(78, Math.max(22, tooltipLeft))}%`,
+              "--tip-left": `${Math.min(76, Math.max(24, tooltipLeft))}%`,
             } as React.CSSProperties
           }
         >
-          <div className="overview-glass-pill rounded-[14px] px-3 py-2.5 whitespace-nowrap">
-            <div className="flex items-center gap-2">
-              <span className="text-[20px]/[28px] font-medium text-[#111111] tabular-nums">
-                {activeCluster.tooltipValue}
-              </span>
-              <StatusBadge
-                status={activeCluster.status}
-                label={activeCluster.badgeLabel}
-                size="sm"
-              />
-            </div>
-            <p className="text-[11px]/[14px] text-[#6B716E] mt-0.5">
-              {activeCluster.caption}
-            </p>
+          <div className="overview-glass-pill rounded-[14px] px-3 py-2 sm:py-2.5 max-w-full sm:whitespace-nowrap">
+            <m.div
+              key={activeCluster.id}
+              initial={{ opacity: 0.4, y: 2 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : { duration: 0.15, ease: HAVIHA_EASE }
+              }
+            >
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <span className="text-[18px]/[24px] sm:text-[20px]/[28px] font-medium text-[#111111] tabular-nums">
+                  {activeCluster.tooltipValue}
+                </span>
+                <StatusBadge
+                  status={activeCluster.status}
+                  label={activeCluster.badgeLabel}
+                  size="sm"
+                />
+              </div>
+              <p className="text-[11px]/[14px] text-[#6B716E] mt-0.5">
+                {activeCluster.caption}
+              </p>
+            </m.div>
           </div>
         </div>
 
@@ -231,12 +252,21 @@ export function DocumentHealthChartCard() {
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 h-[176px] sm:h-[196px] w-full z-10"
             >
-              <path
+              <m.path
+                key={`trend-${filterMode}`}
                 d={trendPath}
                 fill="none"
                 stroke="#5EEA8F"
                 strokeWidth="2.5"
                 strokeLinecap="round"
+                initial={{ pathLength: 0, opacity: 0.2 }}
+                whileInView={{ pathLength: 1, opacity: 1 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={
+                  prefersReduced
+                    ? { duration: 0 }
+                    : { duration: 0.8, delay: 0.1, ease: HAVIHA_EASE }
+                }
                 style={{
                   filter: "drop-shadow(0 4px 8px rgba(94, 234, 143, 0.35))",
                 }}
@@ -245,7 +275,7 @@ export function DocumentHealthChartCard() {
 
             {/* Bar Clusters (5 bars on <640px, 7 bars on sm+ to prevent 390px overflow) */}
             <div className="flex items-end justify-between gap-1.5 sm:gap-3 h-[176px] sm:h-[196px]">
-              {visibleClusters.map((cluster) => {
+              {visibleClusters.map((cluster, clusterIdx) => {
                 const isSelected = cluster.id === activeCluster.id;
                 return (
                   <button
@@ -257,8 +287,23 @@ export function DocumentHealthChartCard() {
                     className="group flex-1 min-w-0 h-full flex items-end justify-center gap-[2px] sm:gap-[3px] px-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] rounded-lg"
                   >
                     {cluster.heights.map((height, idx) => (
-                      <span
-                        key={`${cluster.id}-${idx}`}
+                      <m.span
+                        key={`${filterMode}-${cluster.id}-${idx}`}
+                        initial={{ scaleY: 0 }}
+                        whileInView={{ scaleY: 1 }}
+                        viewport={{ once: true, amount: 0.15 }}
+                        transition={
+                          prefersReduced
+                            ? { duration: 0 }
+                            : {
+                                duration: 0.42,
+                                delay: Math.min(
+                                  0.24,
+                                  clusterIdx * 0.035 + idx * 0.01
+                                ),
+                                ease: HAVIHA_EASE,
+                              }
+                        }
                         className={`${
                           idx === 0 || idx === cluster.heights.length - 1
                             ? "hidden sm:block"
@@ -270,6 +315,7 @@ export function DocumentHealthChartCard() {
                         }`}
                         style={{
                           height: `${height}%`,
+                          transformOrigin: "bottom",
                           background: isSelected
                             ? "linear-gradient(180deg, #12261C 0%, #0A0A0A 100%)"
                             : undefined,

@@ -7,6 +7,10 @@ import {
 import { ButtonLink } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/StatusPill";
 import {
+  AnimatedReadinessBar,
+  AnimatedScore,
+} from "@/components/ui/MotionPrimitives";
+import {
   DEMO_DOCUMENTS,
   DEMO_READINESS,
   DEMO_STUDENT_CONTEXT,
@@ -26,7 +30,7 @@ export function HeroReadiness() {
 
       <div className="mt-1.5 flex flex-col sm:flex-row sm:items-baseline flex-wrap gap-2 sm:gap-3">
         <h1 className="text-[32px]/[38px] sm:text-[40px]/[44px] lg:text-[44px]/[48px] font-medium tracking-[-0.02em] text-[#111111] tabular-nums">
-          {DEMO_READINESS.score}
+          <AnimatedScore value={DEMO_READINESS.score} />
           <span className="text-[#454B48]"> / 100</span>{" "}
           <span className="text-[24px]/[32px] sm:text-[32px]/[40px] font-medium text-[#111111]">
             Readiness
@@ -39,6 +43,11 @@ export function HeroReadiness() {
             {verifiedCount} of {DEMO_DOCUMENTS.length} core documents aligned
           </span>
         </div>
+      </div>
+
+      {/* Animated Readiness Progress Indicator */}
+      <div className="mt-3 max-w-[260px]">
+        <AnimatedReadinessBar value={DEMO_READINESS.score} />
       </div>
 
       {/* Action Row: Horizontal scroller on mobile, single row on desktop (Section 5) */}

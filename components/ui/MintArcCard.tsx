@@ -1,4 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { m, useReducedMotion } from "motion/react";
+import { HAVIHA_EASE } from "@/components/ui/MotionPrimitives";
 
 export interface ArcSegment {
   label: string;
@@ -73,6 +77,7 @@ export function MintArcCard({
   segments: ArcSegment[];
 }) {
   const paths = buildArcPaths(segments);
+  const prefersReduced = useReducedMotion();
 
   return (
     <section className="finvero-mint-card p-4 sm:p-5 flex flex-col justify-between min-h-[300px]">
@@ -97,8 +102,8 @@ export function MintArcCard({
             strokeWidth="18"
             strokeLinecap="round"
           />
-          {paths.map((seg) => (
-            <path
+          {paths.map((seg, idx) => (
+            <m.path
               key={seg.label}
               d={seg.d}
               fill="none"
@@ -106,6 +111,17 @@ export function MintArcCard({
               strokeOpacity={seg.opacity}
               strokeWidth="18"
               strokeLinecap="round"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : {
+                      duration: 0.52,
+                      delay: 0.08 + idx * 0.08,
+                      ease: HAVIHA_EASE,
+                    }
+              }
             />
           ))}
         </svg>

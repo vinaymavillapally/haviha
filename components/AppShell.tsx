@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { m, useReducedMotion } from "motion/react";
+import { PageEntrance } from "@/components/ui/MotionPrimitives";
 import {
   DocumentsNavIcon,
   EligibilityNavIcon,
@@ -47,6 +49,7 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isOverview = pathname === "/";
+  const prefersReduced = useReducedMotion();
 
   return (
     <div className="min-h-screen flex flex-col text-[#111111] relative overflow-x-clip">
@@ -109,13 +112,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 aria-label={item.label}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-11 w-11 items-center justify-center rounded-full transition-all duration-150 focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2 ${
+                className={`relative flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2 ${
                   active
-                    ? "bg-[#5EEA8F] text-[#0A0A0A] ring-4 ring-[#5EEA8F]/25"
+                    ? "text-[#0A0A0A]"
                     : "bg-transparent text-[#6B716E] hover:bg-[#F5F5F5] hover:text-[#111111]"
                 }`}
               >
-                <Icon size={20} />
+                {active && (
+                  <m.span
+                    layoutId="desktop-rail-pill"
+                    transition={
+                      prefersReduced
+                        ? { duration: 0 }
+                        : {
+                            type: "spring",
+                            stiffness: 420,
+                            damping: 34,
+                            mass: 0.75,
+                          }
+                    }
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-[#5EEA8F] ring-4 ring-[#5EEA8F]/25"
+                  />
+                )}
+                <span className="relative z-10 flex items-center justify-center">
+                  <Icon size={20} />
+                </span>
               </Link>
               <span
                 role="tooltip"
@@ -131,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <main className="relative z-10 flex-1 sm:ml-[88px] pb-[88px] sm:pb-10">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-2">
-          {children}
+          <PageEntrance routeKey={pathname}>{children}</PageEntrance>
         </div>
       </main>
 
@@ -155,13 +177,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="flex flex-col items-center justify-center gap-0.5 px-1 focus-visible:outline-2 focus-visible:outline-[#111111]"
             >
               <span
-                className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
+                className={`relative flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
                   active
-                    ? "bg-[#E3FAEA] text-[#111111]"
+                    ? "text-[#111111]"
                     : "bg-transparent text-[#6B716E]"
                 }`}
               >
-                <Icon size={22} />
+                {active && (
+                  <m.span
+                    layoutId="mobile-tab-pill"
+                    transition={
+                      prefersReduced
+                        ? { duration: 0 }
+                        : {
+                            type: "spring",
+                            stiffness: 420,
+                            damping: 34,
+                            mass: 0.75,
+                          }
+                    }
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-[#E3FAEA]"
+                  />
+                )}
+                <span className="relative z-10 flex items-center justify-center">
+                  <Icon size={22} />
+                </span>
               </span>
               <span
                 className={`text-[11px]/[14px] font-medium truncate max-w-full ${

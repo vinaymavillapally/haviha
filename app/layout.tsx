@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Noto_Sans_Telugu, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
+import { MotionProvider } from "@/components/ui/MotionPrimitives";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -30,7 +31,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${plusJakartaSans.variable} ${notoSansTelugu.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#F3F4F3] text-[#111111]">
-        <AppShell>{children}</AppShell>
+        <MotionProvider>
+          <AppShell>{children}</AppShell>
+        </MotionProvider>
       </body>
     </html>
   );
