@@ -1,6 +1,21 @@
 import type { Metadata } from "next";
+import { Noto_Sans_Telugu, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+const notoSansTelugu = Noto_Sans_Telugu({
+  subsets: ["telugu", "latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-noto-telugu",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "HAVIHA — Scholarship Readiness & Protection Platform",
@@ -10,8 +25,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col bg-[#f4f5f7] text-[#111214] font-text">
+    <html
+      lang="en"
+      className={`${plusJakartaSans.variable} ${notoSansTelugu.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col bg-[#F3F4F3] text-[#111111]">
         <AppShell>{children}</AppShell>
       </body>
     </html>

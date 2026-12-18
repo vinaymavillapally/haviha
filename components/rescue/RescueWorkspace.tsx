@@ -3,14 +3,26 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  ArrowRightIcon,
-  CheckCircleIcon,
+  ArrowUpRightIcon,
+  CaretDownIcon,
   CopyIcon,
+  DownloadIcon,
+  InfoCircleIcon,
+  ResetIcon,
+  SuccessIcon,
 } from "@/components/Icons";
-import { SubpageHero } from "@/components/ui/SubpageHero";
+import { Button } from "@/components/ui/Button";
+import { DetailDrawer } from "@/components/ui/DetailDrawer";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { StatusBadge } from "@/components/ui/StatusPill";
 import { DEMO_RESCUE_SCENARIOS } from "@/lib/demo-data";
 
 type LetterLang = "en" | "te";
+
+const LANGUAGE_OPTIONS = [
+  { id: "en", label: "English" },
+  { id: "te", label: "తెలుగు (Telugu)" },
+] as const;
 
 export function RescueWorkspace() {
   const [scenarioId, setScenarioId] = useState<string>(
@@ -22,6 +34,8 @@ export function RescueWorkspace() {
     {}
   );
   const [copied, setCopied] = useState<boolean>(false);
+  const [tabletContextOpen, setTabletContextOpen] = useState<boolean>(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
 
   const activeScenario =
     DEMO_RESCUE_SCENARIOS.find((s) => s.id === scenarioId) ??
@@ -66,194 +80,250 @@ export function RescueWorkspace() {
     });
   }
 
-  return (
-    <div className="pb-14">
-      <SubpageHero
-        eyebrow="Scholarship Rescue Assistant"
-        title="Rescue Assistant"
-        description="Understand portal holds or rejections and prepare formal clarification letters in English or Telugu."
-        rightSlot={
-          <div className="rounded-[20px] bg-[#102b55]/35 lg:bg-white/15 backdrop-blur-md border border-white/20 px-6 py-4 text-white">
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/70">
-              Bilingual Templates
+  function renderContextDetails() {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <StatusBadge status="danger" label="Hold / Clarification" size="sm" />
+          <span className="text-[12px]/[16px] text-[#6B716E]">
+            Demo Analysis
+          </span>
+        </div>
+
+        <div>
+          <p className="text-[12px]/[16px] text-[#6B716E]">Identified Cause</p>
+          <p className="mt-1 text-[14px]/[22px] text-[#111111]">
+            {activeScenario.plainLanguageCause}
+          </p>
+        </div>
+
+        <div className="pt-3 border-t border-[#ECEEEC] space-y-2">
+          <p className="text-[12px]/[16px] text-[#6B716E]">
+            Supporting Proof to Attach
+          </p>
+          <ul className="space-y-2">
+            {activeScenario.requiredProof.map((proof) => (
+              <li
+                key={proof}
+                className="flex items-start gap-2.5 text-[14px]/[22px] text-[#111111]"
+              >
+                <SuccessIcon
+                  size={18}
+                  style={{ color: "#1FA24A" }}
+                  className="shrink-0 mt-0.5"
+                />
+                <span>{proof}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="pt-3 border-t border-[#ECEEEC] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[12px]/[16px] text-[#6B716E]">Submit to</p>
+            <p className="text-[14px]/[22px] font-medium text-[#111111]">
+              {activeScenario.submissionOffice}
             </p>
-            <div className="mt-1 flex items-baseline gap-2.5">
-              <span className="font-display text-[30px] font-medium tracking-[-0.025em] tabular-nums leading-none">
-                {DEMO_RESCUE_SCENARIOS.length}
-                <span className="text-[20px] text-white/50"> drafts</span>
-              </span>
-              <span className="text-[12.5px] text-white/80">
-                English · తెలుగు
+          </div>
+
+          <Link
+            href="/documents"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px]/[18px] font-medium text-[#111111] hover:bg-[#F5F5F5] transition-colors"
+          >
+            Check Vault
+            <ArrowUpRightIcon size={14} />
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5 sm:space-y-6">
+      {/* Page Header with page-level language switch right (Section 8) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+        <div>
+          <h1 className="text-[24px]/[32px] sm:text-[28px]/[36px] font-medium tracking-[-0.01em] text-[#111111]">
+            Rescue Assistant
+          </h1>
+          <p className="mt-1 text-[14px]/[22px] text-[#6B716E]">
+            Understand portal holds or rejections and prepare formal
+            clarification letters in English or Telugu.
+          </p>
+        </div>
+
+        <div className="shrink-0">
+          <SegmentedControl
+            ariaLabel="Grievance letter language"
+            options={LANGUAGE_OPTIONS}
+            value={language}
+            onChange={setLanguage}
+          />
+        </div>
+      </div>
+
+      {/* Tablet Accordion Context Card (640-1023px, closed by default per Section 8) */}
+      <div className="hidden sm:block lg:hidden finvero-card overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setTabletContextOpen((prev) => !prev)}
+          aria-expanded={tabletContextOpen}
+          className="w-full h-14 px-5 flex items-center justify-between text-[16px]/[24px] font-medium text-[#111111] cursor-pointer"
+        >
+          <span>Issue &amp; Next Actions — {activeScenario.applicationName}</span>
+          <CaretDownIcon
+            size={18}
+            className={`transition-transform duration-150 ${
+              tabletContextOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+        {tabletContextOpen ? (
+          <div className="px-5 pb-5 pt-2 border-t border-[#ECEEEC]">
+            {renderContextDetails()}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Form-to-Output Two-Column Workspace (Section 8) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left: Form + Context Card (5 cols on desktop) */}
+        <aside className="lg:col-span-5 space-y-5">
+          {/* Scenario Selector Form (Section 2.4) */}
+          <div className="finvero-card p-4 sm:p-6 space-y-5">
+            <div className="flex items-center justify-between gap-2 min-h-[44px]">
+              <h2 className="text-[16px]/[24px] font-medium text-[#111111]">
+                Flagged Applications
+              </h2>
+              <span className="text-[12px]/[16px] text-[#6B716E]">
+                {DEMO_RESCUE_SCENARIOS.length} holds
               </span>
             </div>
-          </div>
-        }
-      />
 
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Scenario Triage & Rejection Breakdown */}
-          <aside className="lg:col-span-5 space-y-6">
-            <div className="ref-card p-5 sm:p-6 space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-1">
-                <h2 className="font-text text-[15px] font-normal text-[#26282e]">
-                  Flagged Applications
-                </h2>
-                <span className="text-[12px] text-[#8e9098]">
-                  {DEMO_RESCUE_SCENARIOS.length} holds
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                {DEMO_RESCUE_SCENARIOS.map((item) => {
-                  const selected = item.id === activeScenario.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setScenarioId(item.id)}
-                      className={`w-full text-left rounded-[18px] px-4 py-3.5 transition-colors cursor-pointer ${
-                        selected
-                          ? "bg-[#f4f6fa]"
-                          : "bg-white hover:bg-[#f8f9fb]"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-[14px] font-medium text-[#111214] leading-snug">
-                          {item.applicationName}
-                        </p>
-                        <span
-                          className={`h-2 w-2 rounded-full shrink-0 ${
-                            selected ? "bg-[#2563eb]" : "bg-transparent"
-                          }`}
-                        />
-                      </div>
-                      <p className="text-[12px] text-[#c8372d] mt-1 leading-snug">
+            <div className="space-y-2.5">
+              {DEMO_RESCUE_SCENARIOS.map((item) => {
+                const selected = item.id === activeScenario.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setScenarioId(item.id)}
+                    className={`w-full text-left rounded-[14px] border px-4 py-3 flex items-start justify-between gap-3 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
+                      selected
+                        ? "border-[#0A0A0A] bg-[#E3FAEA]"
+                        : "border-[#DADEDB] bg-white hover:bg-[#F9FAF9]"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[14px]/[20px] font-medium text-[#111111]">
+                        {item.applicationName}
+                      </p>
+                      <p className="text-[12px]/[16px] text-[#B02A2A] mt-1">
                         {item.portalRemark}
                       </p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="pt-4 border-t border-black/[0.045] space-y-2">
-                <label
-                  htmlFor="custom-portal-remark"
-                  className="block text-[12px] font-medium text-[#8e9098]"
-                >
-                  Paste a portal remark
-                </label>
-                <textarea
-                  id="custom-portal-remark"
-                  rows={2}
-                  value={customRemark}
-                  onChange={(e) => setCustomRemark(e.target.value)}
-                  placeholder="e.g., Rejected: Aadhaar demographic mismatch at DWO..."
-                  className="w-full rounded-2xl bg-[#f4f5f7] px-3.5 py-2.5 text-[13px] text-[#111214] placeholder:text-[#8e9098] focus:bg-white focus:ring-1 focus:ring-[#2563eb] focus:outline-none transition-all"
-                />
-                {customRemark.trim().length > 0 ? (
-                  <p className="text-[12px] text-[#8e9098] leading-relaxed">
-                    Custom remark parsing is not active in this preview;
-                    showing the selected scenario breakdown below.
-                  </p>
-                ) : null}
-              </div>
-            </div>
-
-            {/* Identified Issue & Recommended Next Actions */}
-            <div className="ref-card p-6 sm:p-7 space-y-5">
-              <h2 className="font-text text-[15px] font-normal text-[#26282e]">
-                Issue &amp; Next Actions
-              </h2>
-
-              <div className="space-y-1.5 pt-3 border-t border-black/[0.045]">
-                <p className="text-[12px] font-medium text-[#8e9098]">
-                  Identified Cause
-                </p>
-                <p className="text-[13.5px] text-[#111214] leading-relaxed">
-                  {activeScenario.plainLanguageCause}
-                </p>
-              </div>
-
-              <div className="space-y-2.5 pt-4 border-t border-black/[0.045]">
-                <p className="text-[12px] font-medium text-[#8e9098]">
-                  Supporting Proof to Attach
-                </p>
-                <ul className="space-y-2">
-                  {activeScenario.requiredProof.map((proof) => (
-                    <li
-                      key={proof}
-                      className="flex items-start gap-2.5 text-[13.5px] text-[#111214] leading-snug"
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 h-5 w-5 shrink-0 rounded-full border flex items-center justify-center ${
+                        selected
+                          ? "border-[#0A0A0A] bg-[#0A0A0A]"
+                          : "border-[#DADEDB] bg-white"
+                      }`}
                     >
-                      <CheckCircleIcon className="h-4 w-4 text-[#2563eb] shrink-0 mt-0.5" />
-                      <span>{proof}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="pt-4 border-t border-black/[0.045] flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
-                <span className="text-[#8e9098]">
-                  Submit to{" "}
-                  <strong className="font-medium text-[#111214]">
-                    {activeScenario.submissionOffice}
-                  </strong>
-                </span>
-                <Link
-                  href="/documents"
-                  className="inline-flex items-center gap-1 font-medium text-[#2563eb] hover:text-[#102b55]"
-                >
-                  Check Vault
-                  <ArrowRightIcon className="h-3.5 w-3.5" />
-                </Link>
-              </div>
+                      {selected ? (
+                        <span className="h-2 w-2 rounded-full bg-white" />
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          </aside>
 
-          {/* Right Column: Editorial Stationery Letter Studio (no nested box around textarea) */}
-          <section
-            aria-label="Grievance letter generator"
-            className="lg:col-span-7 ref-card p-6 sm:p-7 space-y-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-[12px] text-[#8e9098]">Grievance Draft</p>
-                <h2 className="font-display text-[20px] font-medium tracking-[-0.015em] text-[#111214] mt-0.5">
-                  Formal Appeal / Clarification Letter
-                </h2>
-              </div>
-
-              <div
-                role="group"
-                aria-label="Letter language"
-                className="inline-flex rounded-full bg-[#f3f4f6] p-1"
+            <div className="pt-4 border-t border-[#ECEEEC] space-y-2">
+              <label
+                htmlFor="custom-portal-remark"
+                className="block text-[13px]/[18px] font-medium text-[#111111]"
               >
-                <button
+                Paste a portal remark
+              </label>
+              <textarea
+                id="custom-portal-remark"
+                rows={3}
+                value={customRemark}
+                onChange={(e) => setCustomRemark(e.target.value)}
+                placeholder="e.g., Rejected: Aadhaar demographic mismatch at DWO..."
+                className="finvero-input min-h-[100px] w-full resize-y rounded-[14px] border border-[#DADEDB] bg-white px-4 py-3 text-[15px]/[24px] text-[#111111] placeholder:text-[#8A8F8C]"
+              />
+              {customRemark.trim().length > 0 ? (
+                <p className="text-[12px]/[16px] text-[#6B716E]">
+                  Custom remark parsing is not active in this frontend preview;
+                  showing the selected scenario breakdown.
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Desktop Context Card (hidden on mobile/tablet where sheet/accordion handle it) */}
+          <div className="hidden lg:block finvero-card p-5 space-y-4">
+            <h2 className="text-[16px]/[24px] font-medium text-[#111111]">
+              Issue &amp; Next Actions
+            </h2>
+            {renderContextDetails()}
+          </div>
+        </aside>
+
+        {/* Right: Letter Output Card (7 cols) */}
+        <section
+          aria-label="Grievance letter generator"
+          className="lg:col-span-7 finvero-card overflow-hidden flex flex-col"
+        >
+          {/* Card Header (64px) */}
+          <div className="h-14 sm:h-16 px-4 sm:px-6 border-b border-[#ECEEEC] flex items-center justify-between gap-3">
+            <h2 className="text-[16px]/[24px] font-medium text-[#111111] truncate">
+              Formal Appeal / Clarification Letter
+            </h2>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Mobile Context Sheet Trigger (Section 8) */}
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(true)}
+                aria-label="View issue details"
+                className="sm:hidden flex h-11 w-11 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111]"
+              >
+                <InfoCircleIcon size={18} />
+              </button>
+
+              <div className="hidden sm:flex items-center gap-2">
+                <Button
                   type="button"
-                  onClick={() => setLanguage("en")}
-                  className={`rounded-full px-4 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
-                    language === "en"
-                      ? "bg-[#0b0c0e] text-white"
-                      : "text-[#52555d] hover:text-[#111214]"
-                  }`}
+                  variant="icon"
+                  onClick={handleResetDraft}
+                  title="Reset draft"
+                  aria-label="Reset draft"
                 >
-                  English
-                </button>
-                <button
+                  <ResetIcon size={16} />
+                </Button>
+                <Button
                   type="button"
-                  onClick={() => setLanguage("te")}
-                  className={`rounded-full px-4 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
-                    language === "te"
-                      ? "bg-[#0b0c0e] text-white"
-                      : "text-[#52555d] hover:text-[#111214]"
-                  }`}
+                  variant="icon"
+                  onClick={handleDownload}
+                  title="Download .txt"
+                  aria-label="Download letter as text"
                 >
-                  తెలుగు (Telugu)
-                </button>
+                  <DownloadIcon size={16} />
+                </Button>
+                <Button type="button" variant="primary" onClick={handleCopy}>
+                  <CopyIcon size={16} />
+                  {copied ? "Copied!" : "Copy Letter"}
+                </Button>
               </div>
             </div>
+          </div>
 
-            <div className="border-t border-b border-black/[0.045] py-5">
+          {/* Letter Stationery Panel (Section 8) */}
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="rounded-[14px] border border-[#DADEDB] bg-white p-4 sm:p-6 max-w-[640px] mx-auto">
               <textarea
                 aria-label="Grievance letter draft"
                 value={currentLetter}
@@ -264,42 +334,64 @@ export function RescueWorkspace() {
                   }))
                 }
                 rows={18}
-                className="w-full resize-y bg-transparent text-[14px] leading-[1.8] text-[#111214] focus:outline-none"
+                className={`w-full resize-y bg-transparent text-[#111111] focus:outline-none ${
+                  language === "te"
+                    ? "font-telugu text-[16px]/[30px]"
+                    : "text-[15px]/[26px]"
+                }`}
               />
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-[12px] text-[#8e9098]">
-                Replace bracketed placeholders before printing or submitting.
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 max-w-[640px] mx-auto">
+              <p
+                aria-live="polite"
+                className="text-[12px]/[16px] text-[#6B716E]"
+              >
+                {copied
+                  ? "Letter copied to clipboard."
+                  : "Replace bracketed placeholders before printing or submitting."}
               </p>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
+
+              {/* Mobile Action Row (44px buttons) */}
+              <div className="flex sm:hidden items-center gap-2">
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={handleResetDraft}
-                  className="rounded-full bg-[#f4f5f7] px-4 py-2 text-[12.5px] font-medium text-[#111214] hover:bg-[#e8eaef] cursor-pointer transition-colors"
+                  className="flex-1"
                 >
                   Reset
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={handleDownload}
-                  className="rounded-full bg-[#f4f5f7] px-4 py-2 text-[12.5px] font-medium text-[#111214] hover:bg-[#e8eaef] cursor-pointer transition-colors"
+                  className="flex-1"
                 >
-                  Download .txt
-                </button>
-                <button
+                  Download
+                </Button>
+                <Button
                   type="button"
+                  variant="primary"
                   onClick={handleCopy}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#111214] text-white px-5 py-2 text-[12.5px] font-medium hover:bg-[#2563eb] transition-colors cursor-pointer"
+                  className="flex-1"
                 >
-                  <CopyIcon className="h-3.5 w-3.5" />
-                  {copied ? "Copied!" : "Copy Letter"}
-                </button>
+                  {copied ? "Copied!" : "Copy"}
+                </Button>
               </div>
             </div>
-          </section>
-        </div>
+          </div>
+        </section>
       </div>
+
+      {/* Mobile Context Bottom Sheet */}
+      <DetailDrawer
+        open={mobileSheetOpen}
+        onClose={() => setMobileSheetOpen(false)}
+        title={activeScenario.applicationName}
+      >
+        {renderContextDetails()}
+      </DetailDrawer>
     </div>
   );
 }

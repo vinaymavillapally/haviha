@@ -1,10 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowRightIcon, CheckCircleIcon } from "@/components/Icons";
-import { SubpageHero } from "@/components/ui/SubpageHero";
+import {
+  ArrowRightIcon,
+  CompassIcon,
+  DocumentIcon,
+  SuccessIcon,
+} from "@/components/Icons";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { StatusBadge } from "@/components/ui/StatusPill";
 import { DEMO_OPPORTUNITIES } from "@/lib/demo-data";
 
 const COURSE_LEVELS = [
@@ -59,82 +65,56 @@ export function EligibilityWorkspace() {
     });
   }, [viewTab, domicileFilter, courseFilter]);
 
-  const primaryCount = filtered.filter(
-    (o) => o.kind === "Primary Match"
-  ).length;
-  const alternativeCount = filtered.filter(
-    (o) => o.kind === "Alternative Scheme"
-  ).length;
+  function resetFilters() {
+    setCourseFilter("All");
+    setDomicileFilter("All");
+    setViewTab("all");
+  }
 
   return (
-    <div className="pb-14">
-      <SubpageHero
-        eyebrow="Eligibility & Alternative Finder"
-        title="Eligibility & Alternatives"
-        description="Review matched schemes by student profile and explore backup scholarship pathways."
-        rightSlot={
-          <div className="rounded-[20px] bg-[#102b55]/35 lg:bg-white/15 backdrop-blur-md border border-white/20 px-6 py-4 text-white">
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/70">
-              Matched Schemes
-            </p>
-            <div className="mt-1 flex items-baseline gap-2.5">
-              <span className="font-display text-[30px] font-medium tracking-[-0.025em] tabular-nums leading-none">
-                {filtered.length}
-                <span className="text-[20px] text-white/50">
-                  /{DEMO_OPPORTUNITIES.length}
-                </span>
-              </span>
-              <span className="text-[12.5px] text-white/80">
-                {primaryCount} primary · {alternativeCount} alternatives
-              </span>
-            </div>
-          </div>
-        }
-      />
-
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 space-y-6">
-        {/* Reference-matched Segmented White Pill Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="ref-pill-track inline-flex max-w-full overflow-x-auto no-scrollbar">
-            {VIEW_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setViewTab(tab.id)}
-                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 sm:px-5 py-2 text-[12px] sm:text-[13px] font-medium transition-colors cursor-pointer ${
-                  viewTab === tab.id
-                    ? "bg-[#0b0c0e] text-white"
-                    : "text-[#111214] hover:text-[#2563eb]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <span className="text-[13px] text-[#8e9098] tabular-nums">
-            Showing {filtered.length} of {DEMO_OPPORTUNITIES.length} schemes
-          </span>
+    <div className="space-y-5 sm:space-y-6">
+      {/* Page Header (Section 3) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+        <div>
+          <h1 className="text-[24px]/[32px] sm:text-[28px]/[36px] font-medium tracking-[-0.01em] text-[#111111]">
+            Eligibility &amp; Alternatives
+          </h1>
+          <p className="mt-1 text-[14px]/[22px] text-[#6B716E]">
+            Review matched schemes by student profile and explore non-conflicting
+            alternative scholarship pathways.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Rail: Minimal Selectable Profile Rows (zero pill spam) */}
-          <aside className="lg:col-span-4 ref-card p-6 sm:p-7 space-y-6">
-            <div>
-              <h2 className="font-text text-[16px] font-normal text-[#26282e]">
-                Student Profile
-              </h2>
-              <p className="text-[12.5px] text-[#8e9098] mt-1">
-                Select parameters to filter matches
-              </p>
-            </div>
+        <ButtonLink
+          href="/documents"
+          variant="primary"
+          className="w-full sm:w-auto shrink-0"
+        >
+          <DocumentIcon size={18} />
+          Verify Documents
+        </ButtonLink>
+      </div>
 
-            <div className="space-y-5">
-              {/* Course Level */}
-              <div className="space-y-1.5 pt-4 border-t border-black/[0.045]">
-                <p className="text-[11.5px] font-medium text-[#8e9098] mb-2">
-                  Course Level
-                </p>
+      {/* 4 / 8 Column Split (Approved Decision 3) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Form / Profile Card (4 cols, Section 2.4 radio rows) */}
+        <aside className="lg:col-span-4 finvero-card p-4 sm:p-6 space-y-6">
+          <div className="flex items-center justify-between gap-2 min-h-[44px]">
+            <h2 className="text-[16px]/[24px] font-medium text-[#111111]">
+              Student Profile
+            </h2>
+            <span className="text-[12px]/[16px] text-[#6B716E]">
+              Demo Filters
+            </span>
+          </div>
+
+          <div className="space-y-6">
+            {/* Course Level */}
+            <fieldset className="space-y-2">
+              <legend className="text-[13px]/[18px] font-medium text-[#111111] mb-2">
+                Course Level
+              </legend>
+              <div className="space-y-2">
                 {COURSE_LEVELS.map((level) => {
                   const selected = courseFilter === level;
                   return (
@@ -142,28 +122,37 @@ export function EligibilityWorkspace() {
                       key={level}
                       type="button"
                       onClick={() => setCourseFilter(level)}
-                      className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-[13.5px] transition-colors cursor-pointer ${
+                      className={`w-full h-12 rounded-[14px] border px-4 flex items-center justify-between text-[14px]/[20px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
                         selected
-                          ? "bg-[#f4f6fa] text-[#111214] font-medium"
-                          : "text-[#52555d] hover:text-[#111214]"
+                          ? "border-[#0A0A0A] bg-[#E3FAEA] font-medium text-[#111111]"
+                          : "border-[#DADEDB] bg-white text-[#111111] hover:bg-[#F9FAF9]"
                       }`}
                     >
                       <span>{level}</span>
                       <span
-                        className={`h-2 w-2 rounded-full ${
-                          selected ? "bg-[#2563eb]" : "bg-transparent"
+                        aria-hidden="true"
+                        className={`h-5 w-5 rounded-full border flex items-center justify-center ${
+                          selected
+                            ? "border-[#0A0A0A] bg-[#0A0A0A]"
+                            : "border-[#DADEDB] bg-white"
                         }`}
-                      />
+                      >
+                        {selected ? (
+                          <span className="h-2 w-2 rounded-full bg-white" />
+                        ) : null}
+                      </span>
                     </button>
                   );
                 })}
               </div>
+            </fieldset>
 
-              {/* Scheme Scope */}
-              <div className="space-y-1.5 pt-4 border-t border-black/[0.045]">
-                <p className="text-[11.5px] font-medium text-[#8e9098] mb-2">
-                  Scheme Scope
-                </p>
+            {/* Scheme Scope */}
+            <fieldset className="space-y-2">
+              <legend className="text-[13px]/[18px] font-medium text-[#111111] mb-2">
+                Scheme Scope
+              </legend>
+              <div className="space-y-2">
                 {DOMICILES.map((dom) => {
                   const selected = domicileFilter === dom;
                   return (
@@ -171,28 +160,37 @@ export function EligibilityWorkspace() {
                       key={dom}
                       type="button"
                       onClick={() => setDomicileFilter(dom)}
-                      className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-[13.5px] transition-colors cursor-pointer ${
+                      className={`w-full h-12 rounded-[14px] border px-4 flex items-center justify-between text-[14px]/[20px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
                         selected
-                          ? "bg-[#f4f6fa] text-[#111214] font-medium"
-                          : "text-[#52555d] hover:text-[#111214]"
+                          ? "border-[#0A0A0A] bg-[#E3FAEA] font-medium text-[#111111]"
+                          : "border-[#DADEDB] bg-white text-[#111111] hover:bg-[#F9FAF9]"
                       }`}
                     >
                       <span>{dom}</span>
                       <span
-                        className={`h-2 w-2 rounded-full ${
-                          selected ? "bg-[#2563eb]" : "bg-transparent"
+                        aria-hidden="true"
+                        className={`h-5 w-5 rounded-full border flex items-center justify-center ${
+                          selected
+                            ? "border-[#0A0A0A] bg-[#0A0A0A]"
+                            : "border-[#DADEDB] bg-white"
                         }`}
-                      />
+                      >
+                        {selected ? (
+                          <span className="h-2 w-2 rounded-full bg-white" />
+                        ) : null}
+                      </span>
                     </button>
                   );
                 })}
               </div>
+            </fieldset>
 
-              {/* Category Context */}
-              <div className="space-y-1.5 pt-4 border-t border-black/[0.045]">
-                <p className="text-[11.5px] font-medium text-[#8e9098] mb-2">
-                  Category Context
-                </p>
+            {/* Category Context */}
+            <fieldset className="space-y-2">
+              <legend className="text-[13px]/[18px] font-medium text-[#111111] mb-2">
+                Category Context (Demo)
+              </legend>
+              <div className="space-y-2">
                 {CATEGORY_CONTEXTS.map((cat) => {
                   const selected = categoryTag === cat;
                   return (
@@ -200,127 +198,155 @@ export function EligibilityWorkspace() {
                       key={cat}
                       type="button"
                       onClick={() => setCategoryTag(cat)}
-                      className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-[13.5px] transition-colors cursor-pointer ${
+                      className={`w-full h-12 rounded-[14px] border px-4 flex items-center justify-between text-[14px]/[20px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] ${
                         selected
-                          ? "bg-[#f4f6fa] text-[#111214] font-medium"
-                          : "text-[#52555d] hover:text-[#111214]"
+                          ? "border-[#0A0A0A] bg-[#E3FAEA] font-medium text-[#111111]"
+                          : "border-[#DADEDB] bg-white text-[#111111] hover:bg-[#F9FAF9]"
                       }`}
                     >
                       <span>{cat}</span>
                       <span
-                        className={`h-2 w-2 rounded-full ${
-                          selected ? "bg-[#2563eb]" : "bg-transparent"
+                        aria-hidden="true"
+                        className={`h-5 w-5 rounded-full border flex items-center justify-center ${
+                          selected
+                            ? "border-[#0A0A0A] bg-[#0A0A0A]"
+                            : "border-[#DADEDB] bg-white"
                         }`}
-                      />
+                      >
+                        {selected ? (
+                          <span className="h-2 w-2 rounded-full bg-white" />
+                        ) : null}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </fieldset>
+          </div>
 
-            <p className="pt-4 border-t border-black/[0.045] text-[12px] text-[#8e9098] leading-relaxed">
-              Active filter: {categoryTag} · {courseFilter}. Confirm official
-              criteria on TS ePASS and NSP portals.
+          <div className="pt-5 border-t border-[#ECEEEC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-[12px]/[16px] text-[#6B716E]">
+              {categoryTag} · {courseFilter}
             </p>
-          </aside>
+            <Button type="button" variant="secondary" onClick={resetFilters}>
+              Reset
+            </Button>
+          </div>
+        </aside>
 
-          {/* Right Panel: Scannable Results Ledger */}
-          <section
-            aria-label="Eligibility results"
-            className="lg:col-span-8 ref-card overflow-hidden"
-          >
-            {filtered.length === 0 ? (
-              <div className="p-10 text-center space-y-3">
-                <p className="font-display text-[17px] font-medium text-[#111214]">
-                  No schemes match this filter combination.
-                </p>
-                <p className="text-[13.5px] text-[#8e9098]">
-                  Reset filters to view all primary and alternative options.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCourseFilter("All");
-                    setDomicileFilter("All");
-                    setViewTab("all");
-                  }}
-                  className="mt-1 inline-flex rounded-full bg-[#111214] text-white px-5 py-2 text-[13px] font-medium cursor-pointer hover:bg-[#2563eb] transition-colors"
-                >
-                  Reset Filters
-                </button>
-              </div>
-            ) : (
-              <div className="divide-y divide-black/[0.045]">
-                {filtered.map((opp) => (
-                  <article key={opp.id} className="p-6 sm:p-7 space-y-5">
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                      <div>
-                        <p className="text-[12px] font-medium text-[#2563eb]">
-                          {opp.kind}
-                          <span className="text-[#8e9098] font-normal">
-                            {" "}
-                            · {opp.demoTags.domicile} ·{" "}
-                            {opp.demoTags.incomeScope}
-                          </span>
-                        </p>
-                        <h3 className="mt-1 font-display text-[19px] font-medium tracking-[-0.015em] text-[#111214] leading-snug">
-                          {opp.name}
-                        </h3>
-                        <p className="text-[13px] text-[#8e9098] mt-0.5">
-                          {opp.providerContext}
-                        </p>
-                      </div>
+        {/* Right Results Column (8 cols) */}
+        <section
+          aria-label="Eligibility results"
+          className="lg:col-span-8 space-y-4"
+        >
+          {/* Segmented View Bar */}
+          <div className="finvero-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <SegmentedControl
+              ariaLabel="Filter scheme type"
+              options={VIEW_TABS}
+              value={viewTab}
+              onChange={setViewTab}
+            />
+            <span className="text-[13px]/[18px] text-[#6B716E] tabular-nums">
+              Showing {filtered.length} of {DEMO_OPPORTUNITIES.length} schemes
+            </span>
+          </div>
 
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <Link
-                          href="/documents"
-                          className="rounded-full bg-[#f4f5f7] px-4 py-2 text-[12.5px] font-medium text-[#111214] hover:bg-[#e8eaef] transition-colors"
-                        >
-                          Check Docs
-                        </Link>
-                        <Link
-                          href="/tracker"
-                          className="inline-flex items-center gap-1 rounded-full bg-[#111214] px-4 py-2 text-[12.5px] font-medium text-white hover:bg-[#2563eb] transition-colors"
-                        >
-                          Tracker
-                          <ArrowRightIcon className="h-3.5 w-3.5" />
-                        </Link>
-                      </div>
+          {filtered.length === 0 ? (
+            <div className="finvero-mint-card p-8 min-h-[240px] flex flex-col items-center justify-center text-center gap-3">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#111111]">
+                <CompassIcon size={24} />
+              </span>
+              <p className="text-[15px]/[24px] font-medium text-[#111111]">
+                No schemes match this filter combination.
+              </p>
+              <p className="text-[13px]/[18px] text-[#6B716E]">
+                Reset the profile filters to view all matched primary and
+                alternative schemes.
+              </p>
+              <Button type="button" variant="secondary" onClick={resetFilters}>
+                Reset Filters
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filtered.map((opp) => {
+                const isPrimary = opp.kind === "Primary Match";
+                return (
+                  <article
+                    key={opp.id}
+                    className={`p-5 sm:p-6 space-y-4 ${
+                      isPrimary
+                        ? "finvero-mint-card"
+                        : "finvero-card shadow-[inset_4px_0_0_#2F6FDB]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <StatusBadge
+                        status={isPrimary ? "success" : "info"}
+                        label={opp.kind}
+                        size="lg"
+                      />
+                      <span className="text-[12px]/[16px] text-[#6B716E]">
+                        {opp.demoTags.domicile} · {opp.demoTags.incomeScope}
+                      </span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
-                      <div className="space-y-2">
-                        <p className="text-[12px] font-medium text-[#8e9098]">
-                          Criteria Matched
-                        </p>
-                        <ul className="space-y-2">
-                          {opp.ruleMatchSummary.map((line) => (
-                            <li
-                              key={line}
-                              className="flex items-start gap-2.5 text-[13.5px] text-[#111214] leading-snug"
-                            >
-                              <CheckCircleIcon className="h-4 w-4 text-[#2563eb] shrink-0 mt-0.5" />
-                              <span>{line}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                    <div>
+                      <h3 className="text-[20px]/[28px] sm:text-[24px]/[32px] font-medium tracking-[-0.01em] text-[#111111]">
+                        {opp.name}
+                      </h3>
+                      <p className="mt-1 text-[14px]/[22px] text-[#6B716E]">
+                        {opp.providerContext}
+                      </p>
+                    </div>
 
-                      <div className="space-y-2 md:border-l md:border-black/[0.05] md:pl-6">
-                        <p className="text-[12px] font-medium text-[#8e9098]">
-                          Guidance &amp; Fit
-                        </p>
-                        <p className="text-[13.5px] text-[#52555d] leading-relaxed">
-                          {opp.aiRecommendation}
-                        </p>
+                    {/* Criteria rows (Section 6) */}
+                    <div className="divide-y divide-[#ECEEEC] border-t border-b border-[#ECEEEC]">
+                      {opp.ruleMatchSummary.map((line) => (
+                        <div
+                          key={line}
+                          className="min-h-[48px] py-3 flex items-center gap-3 text-[14px]/[22px] text-[#111111]"
+                        >
+                          <SuccessIcon
+                            size={20}
+                            style={{ color: "#1FA24A" }}
+                            className="shrink-0"
+                          />
+                          <span>{line}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div>
+                      <p className="text-[13px]/[18px] font-medium text-[#111111]">
+                        Eligibility Explanation (Demo)
+                      </p>
+                      <p className="mt-1 text-[14px]/[22px] text-[#6B716E]">
+                        {opp.aiRecommendation}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="text-[12px]/[16px] text-[#6B716E]">
+                        {opp.verifyPortalNote}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <ButtonLink href="/documents" variant="secondary">
+                          Check Docs
+                        </ButtonLink>
+                        <ButtonLink href="/tracker" variant="primary">
+                          Tracker
+                          <ArrowRightIcon size={16} />
+                        </ButtonLink>
                       </div>
                     </div>
                   </article>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

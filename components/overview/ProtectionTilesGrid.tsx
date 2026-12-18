@@ -1,10 +1,12 @@
 import Link from "next/link";
 import {
-  AlertTriangleIcon,
+  ArrowUpRightIcon,
   CompassIcon,
   DocumentIcon,
-  ShieldCheckIcon,
+  RescueNavIcon,
+  WarningStatusIcon,
 } from "@/components/Icons";
+import { StatusIndicator, type SemanticStatus } from "@/components/ui/StatusPill";
 import {
   DEMO_CRITICAL_ISSUES,
   DEMO_DOCUMENTS,
@@ -20,84 +22,120 @@ export function ProtectionTilesGrid() {
     (issue) => issue.severity === "critical"
   ).length;
 
-  const tiles = [
+  const tiles: {
+    title: string;
+    caption: string;
+    href: string;
+    value: string;
+    status: SemanticStatus;
+    statusLabel: string;
+    icon: typeof DocumentIcon;
+  }[] = [
     {
       title: "Core Documents",
+      caption: "Vault readiness",
       href: "/documents",
-      primary: String(verifiedDocs),
-      secondary: `/${DEMO_DOCUMENTS.length}`,
-      deltaArrow: "↗",
-      deltaAccent: "text-[#1f7a4c]",
-      deltaLabel: "4 aligned for review",
+      value: `${verifiedDocs} / ${DEMO_DOCUMENTS.length}`,
+      status: "success",
+      statusLabel: "4 aligned",
       icon: DocumentIcon,
     },
     {
       title: "Critical Issues",
+      caption: "Docs & holds",
       href: "/documents?doc=aadhaar",
-      primary: String(criticalCount),
-      secondary: " active",
-      deltaArrow: "↗",
-      deltaAccent: "text-[#c8372d]",
-      deltaLabel: "need attention before lock",
-      icon: AlertTriangleIcon,
+      value: `${criticalCount} active`,
+      status: "warning",
+      statusLabel: "Needs fix",
+      icon: WarningStatusIcon,
     },
     {
       title: "Matched Schemes",
+      caption: "Eligibility demos",
       href: "/eligibility",
-      primary: String(DEMO_OPPORTUNITIES.length),
-      secondary: " schemes",
-      deltaArrow: "↗",
-      deltaAccent: "text-[#1f7a4c]",
-      deltaLabel: "primary & alternatives",
+      value: `${DEMO_OPPORTUNITIES.length}`,
+      status: "success",
+      statusLabel: "Matched",
       icon: CompassIcon,
     },
     {
       title: "Rescue Drafts",
+      caption: "EN & తెలుగు",
       href: "/rescue",
-      primary: String(DEMO_RESCUE_SCENARIOS.length),
-      secondary: " ready",
-      deltaArrow: "↗",
-      deltaAccent: "text-[#2563eb]",
-      deltaLabel: "English & తెలుగు",
-      icon: ShieldCheckIcon,
+      value: `${DEMO_RESCUE_SCENARIOS.length} ready`,
+      status: "info",
+      statusLabel: "Prepared",
+      icon: RescueNavIcon,
     },
-  ] as const;
+  ];
 
   return (
     <section
       aria-label="Scholarship protection metrics"
-      className="grid grid-cols-1 sm:grid-cols-2 gap-4 h-full"
+      className="flex flex-col h-full"
     >
-      {tiles.map((tile) => {
-        const Icon = tile.icon;
-        return (
-          <Link
-            key={tile.title}
-            href={tile.href}
-            className="ref-card p-6 flex flex-col justify-between min-h-[164px] hover:shadow-[0_14px_34px_-12px_rgba(37,99,235,0.14)] transition-shadow group"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <h3 className="font-text text-[15px] font-normal text-[#26282e] leading-snug">
-                {tile.title}
-              </h3>
-              <Icon className="h-4 w-4 text-[#a1a3aa] group-hover:text-[#2563eb] transition-colors shrink-0 mt-0.5" />
-            </div>
+      {/* Header row above 2x2 grid (Section 5) */}
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h2 className="text-[16px]/[24px] font-medium text-[#111111]">
+          Protection Summary
+        </h2>
+        <Link
+          href="/documents"
+          className="inline-flex items-center h-8 px-2 rounded-full text-[13px]/[18px] font-medium text-[#6B716E] hover:text-[#111111] hover:bg-[#F5F5F5] transition-colors"
+        >
+          View More
+        </Link>
+      </div>
 
-            <div className="mt-5">
-              <div className="font-display text-[32px] font-medium tracking-[-0.03em] leading-none tabular-nums">
-                <span className="text-[#111214]">{tile.primary}</span>
-                <span className="text-[#9a9ca3]">{tile.secondary}</span>
+      {/* Finvero Asset-Style 2x2 Grid (Slot B) */}
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 flex-1">
+        {tiles.map((tile) => {
+          const Icon = tile.icon;
+          return (
+            <Link
+              key={tile.title}
+              href={tile.href}
+              className="finvero-card finvero-card-interactive p-4 min-h-[112px] sm:min-h-[120px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-[#111111]"
+            >
+              {/* Top row: 36px circle icon + title/caption + 32px ArrowUpRight circle */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-0 min-w-0">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111]">
+                    <Icon size={18} />
+                  </span>
+                  <div className="sm:ml-2.5 min-w-0">
+                    <p className="text-[13px]/[18px] sm:text-[14px]/[20px] font-medium text-[#111111]">
+                      {tile.title}
+                    </p>
+                    <p className="text-[11px]/[14px] text-[#6B716E] mt-0.5">
+                      {tile.caption}
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  aria-hidden="true"
+                  className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111]"
+                >
+                  <ArrowUpRightIcon size={16} />
+                </span>
               </div>
-              <p className="mt-2.5 text-[12px] text-[#8e9098]">
-                <span className={`font-medium ${tile.deltaAccent}`}>
-                  {tile.deltaArrow}
-                </span>{" "}
-                {tile.deltaLabel}
-              </p>
-            </div>
-          </Link>
-        );
-      })}
+
+              {/* Bottom row: 22/28 value left, restrained status right */}
+              <div className="mt-auto pt-3 sm:pt-4 flex flex-wrap items-center justify-between gap-1.5">
+                <span className="text-[20px]/[26px] sm:text-[22px]/[28px] font-medium text-[#111111] tabular-nums">
+                  {tile.value}
+                </span>
+                <StatusIndicator
+                  status={tile.status}
+                  label={tile.statusLabel}
+                  showIcon={false}
+                />
+              </div>
+            </Link>
+          );
+        })}
+      </div>
     </section>
   );
 }

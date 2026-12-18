@@ -1,10 +1,22 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRightIcon, SearchIcon } from "@/components/Icons";
-import { SubpageHero } from "@/components/ui/SubpageHero";
+import {
+  ArrowUpRightIcon,
+  RescueNavIcon,
+  SearchIcon,
+} from "@/components/Icons";
+import { ButtonLink } from "@/components/ui/Button";
+import { DetailDrawer } from "@/components/ui/DetailDrawer";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import {
+  STATUS_TOKENS,
+  StatusBadge,
+  StatusIndicator,
+  type SemanticStatus,
+} from "@/components/ui/StatusPill";
 import { DEMO_AGENT_ACTIVITY, DEMO_APPLICATIONS } from "@/lib/demo-data";
+import type { ApplicationStage, ScholarshipApplication } from "@/lib/types";
 
 const STAGE_STEPS = [
   "Draft",
@@ -14,16 +26,34 @@ const STAGE_STEPS = [
   "Outcome / Rescue",
 ] as const;
 
-const FILTER_STAGES = [
-  "All",
-  "Rescue Needed",
-  "Verification Pending",
-  "Submitted",
+const FILTER_OPTIONS = [
+  { id: "All", label: "All" },
+  { id: "Rescue Needed", label: "Rescue Needed" },
+  { id: "Verification Pending", label: "Pending" },
+  { id: "Submitted", label: "Submitted" },
 ] as const;
 
+function getShortPortalLabel(portalContext: string) {
+  if (portalContext.includes("State Portal")) return "TS ePASS";
+  if (portalContext.includes("National Scholarship")) return "NSP Portal";
+  if (portalContext.includes("Central Technical")) return "AICTE Portal";
+  return portalContext.split(" · ")[0];
+}
+
+type FilterStage = (typeof FILTER_OPTIONS)[number]["id"];
+
+function mapStageStatus(stage: ApplicationStage): SemanticStatus {
+  if (stage === "Rescue Needed") return "danger";
+  if (stage === "Docs Verified") return "success";
+  if (stage === "Draft") return "neutral";
+  return "info";
+}
+
 export function TrackerWorkspace() {
-  const [stageFilter, setStageFilter] = useState<string>("All");
+  const [stageFilter, setStageFilter] = useState<FilterStage>("All");
   const [query, setQuery] = useState<string>("");
+  const [selectedApp, setSelectedApp] =
+    useState<ScholarshipApplication | null>(null);
 
   const visibleApps = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -41,251 +71,376 @@ export function TrackerWorkspace() {
     });
   }, [stageFilter, query]);
 
-  const blockerCount = DEMO_APPLICATIONS.filter((a) => a.hasBlocker).length;
-
   return (
-    <div className="pb-14">
-      <SubpageHero
-        eyebrow="Application Tracker"
-        title="Application Tracker"
-        description="Monitor scholarship application stages, institutional verifications, and pending actions."
-        rightSlot={
-          <div className="rounded-[20px] bg-[#102b55]/35 lg:bg-white/15 backdrop-blur-md border border-white/20 px-6 py-4 text-white">
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/70">
-              Tracked Applications
-            </p>
-            <div className="mt-1 flex items-baseline gap-2.5">
-              <span className="font-display text-[30px] font-medium tracking-[-0.025em] tabular-nums leading-none">
-                {DEMO_APPLICATIONS.length}
-                <span className="text-[20px] text-white/50"> active</span>
-              </span>
-              <span className="text-[12.5px] text-white/80">
-                {blockerCount} need action
-              </span>
+    <div className="space-y-5 sm:space-y-6">
+      {/* Page Header (Section 3) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+        <div>
+          <h1 className="text-[24px]/[32px] sm:text-[28px]/[36px] font-medium tracking-[-0.01em] text-[#111111]">
+            Application Tracker
+          </h1>
+          <p className="mt-1 text-[14px]/[22px] text-[#6B716E]">
+            Monitor scholarship application stages, institutional
+            verifications, and pending actions.
+          </p>
+        </div>
+
+        <ButtonLink
+          href="/rescue"
+          variant="primary"
+          className="w-full sm:w-auto shrink-0"
+        >
+          <RescueNavIcon size={18} />
+          Rescue Assistant
+        </ButtonLink>
+      </div>
+
+      {/* Applications Table Card (Section 9 Row 2) */}
+      <section
+        aria-label="Tracked applications"
+        className="finvero-card p-4 sm:p-5 space-y-4"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-h-[44px]">
+          <h2 className="text-[16px]/[24px] font-medium text-[#111111]">
+            Tracked Applications
+          </h2>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="max-w-full overflow-x-auto no-scrollbar">
+              <SegmentedControl
+                ariaLabel="Filter applications by stage"
+                options={FILTER_OPTIONS}
+                value={stageFilter}
+                onChange={setStageFilter}
+              />
             </div>
-          </div>
-        }
-      />
 
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 space-y-6">
-        {/* Reference-matched White Segmented Filter Bar + Floating Search Pill */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="ref-pill-track inline-flex max-w-full flex-wrap sm:flex-nowrap">
-            {FILTER_STAGES.map((stage) => (
-              <button
-                key={stage}
-                type="button"
-                onClick={() => setStageFilter(stage)}
-                className={`shrink-0 whitespace-nowrap rounded-full px-3 sm:px-4 py-1.5 sm:py-2 text-[12px] sm:text-[12.5px] font-medium transition-colors cursor-pointer ${
-                  stageFilter === stage
-                    ? "bg-[#0b0c0e] text-white"
-                    : "text-[#111214] hover:text-[#2563eb]"
-                }`}
-              >
-                {stage}
-              </button>
-            ))}
-          </div>
-
-          <div className="relative w-full md:w-72">
-            <SearchIcon className="h-4 w-4 text-[#8e9098] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter scheme or verifier..."
-              aria-label="Filter tracked applications"
-              className="w-full rounded-full bg-white pl-10 pr-4 py-2.5 text-[13px] text-[#111214] placeholder:text-[#8e9098] shadow-[0_2px_12px_-2px_rgba(17,18,20,0.05)] focus:ring-1 focus:ring-[#2563eb] focus:outline-none"
-            />
+            <div className="relative w-full sm:w-[240px]">
+              <SearchIcon
+                size={16}
+                className="text-[#8A8F8C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter scheme or verifier..."
+                aria-label="Filter tracked applications"
+                className="finvero-input h-10 w-full rounded-full border border-[#DADEDB] bg-white pl-9 pr-4 text-[13px]/[18px] text-[#111111] placeholder:text-[#8A8F8C]"
+              />
+            </div>
           </div>
         </div>
 
-        {/* Structured Application Timeline Rows */}
-        <section
-          aria-label="Tracked applications"
-          className="ref-card overflow-hidden"
-        >
-          {visibleApps.length === 0 ? (
-            <div className="p-10 text-center space-y-3">
-              <p className="font-display text-[17px] font-medium text-[#111214]">
-                No applications match this filter.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setStageFilter("All");
-                  setQuery("");
-                }}
-                className="inline-flex rounded-full bg-[#111214] text-white px-5 py-2 text-[13px] font-medium cursor-pointer hover:bg-[#2563eb] transition-colors"
-              >
-                Show All Applications
-              </button>
-            </div>
-          ) : (
-            <div className="divide-y divide-black/[0.045]">
-              {visibleApps.map((app) => {
-                const isRescue = app.stage === "Rescue Needed";
+        {visibleApps.length === 0 ? (
+          <div className="min-h-[240px] flex flex-col items-center justify-center text-center gap-3 py-8">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111]">
+              <SearchIcon size={24} />
+            </span>
+            <p className="text-[15px]/[24px] font-medium text-[#111111]">
+              No applications match this filter.
+            </p>
+            <p className="text-[13px]/[18px] text-[#6B716E]">
+              Reset the stage filter or clear your search term.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setStageFilter("All");
+                setQuery("");
+              }}
+              className="h-10 px-5 rounded-full bg-white border border-[#ECEEEC] shadow-[0_1px_3px_rgba(17,17,17,0.08)] text-[14px]/[20px] font-medium text-[#111111] hover:bg-[#F5F5F5] cursor-pointer"
+            >
+              Show All Applications
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Desktop & Tablet Table (>= 768px; secondary columns appear at lg >= 1024px) */}
+            <div className="hidden md:block">
+              <div className="h-11 rounded-[14px] bg-[#F5F5F5] px-4 grid grid-cols-[minmax(0,1fr)_140px_48px] lg:grid-cols-[minmax(0,1fr)_124px_145px_150px_72px_48px] items-center text-[13px]/[18px] font-medium text-[#6B716E]">
+                <span>Scheme</span>
+                <span className="hidden lg:block">Portal</span>
+                <span>Status</span>
+                <span className="hidden lg:block">Pending With</span>
+                <span className="hidden lg:block text-right">Stage</span>
+                <span className="sr-only">Details</span>
+              </div>
 
-                return (
-                  <article key={app.id} className="p-6 sm:p-7 space-y-5">
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                      <div>
-                        <p className="inline-flex items-center gap-2 text-[12px]">
-                          <span
-                            className={`inline-flex items-center gap-1.5 font-medium ${
-                              isRescue
-                                ? "text-[#c8372d]"
-                                : app.stage === "Submitted"
-                                  ? "text-[#2563eb]"
-                                  : "text-[#52555d]"
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                isRescue
-                                  ? "bg-[#c8372d]"
-                                  : app.stage === "Submitted"
-                                    ? "bg-[#2563eb]"
-                                    : "bg-[#8e9098]"
-                              }`}
-                            />
-                            {app.stage}
-                          </span>
-                          <span className="text-[#8e9098]">
-                            · {app.portalContext}
-                          </span>
-                        </p>
-                        <h2 className="mt-1 font-display text-[19px] font-medium tracking-[-0.015em] text-[#111214] leading-snug">
+              <div className="mt-1 space-y-1">
+                {visibleApps.map((app) => {
+                  const status = mapStageStatus(app.stage);
+                  const shortPortal = getShortPortalLabel(app.portalContext);
+                  return (
+                    <div
+                      key={app.id}
+                      onClick={() => setSelectedApp(app)}
+                      className="min-h-[56px] px-4 py-2.5 grid grid-cols-[minmax(0,1fr)_140px_48px] lg:grid-cols-[minmax(0,1fr)_124px_145px_150px_72px_48px] items-center rounded-[14px] hover:bg-[#F9FAF9] transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0 pr-3">
+                        <p className="text-[14px]/[20px] font-medium text-[#111111] truncate">
                           {app.schemeName}
-                        </h2>
+                        </p>
+                        <p className="text-[12px]/[16px] text-[#6B716E] truncate">
+                          {app.statusNote}
+                        </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                        <Link
-                          href="/documents"
-                          className="rounded-full bg-[#f4f5f7] px-4 py-2 text-[12.5px] font-medium text-[#111214] hover:bg-[#e8eaef] transition-colors"
-                        >
-                          Health Report
-                        </Link>
-                        <Link
-                          href={app.href}
-                          className="inline-flex items-center gap-1 rounded-full bg-[#111214] text-white px-4 py-2 text-[12.5px] font-medium hover:bg-[#2563eb] transition-colors"
-                        >
-                          {isRescue
-                            ? "Open Rescue"
-                            : app.hasBlocker
-                              ? "Resolve Blocker"
-                              : "Review Docs"}
-                          <ArrowRightIcon className="h-3.5 w-3.5" />
-                        </Link>
-                      </div>
-                    </div>
-
-                    {/* Continuous 5-Step Progress Timeline */}
-                    <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 sm:gap-2.5">
-                      {STAGE_STEPS.map((step, idx) => {
-                        const completed = idx < app.stageIndex;
-                        const current = idx === app.stageIndex;
-                        const stepRescue = current && isRescue;
-
-                        const barClass = stepRescue
-                          ? "bg-[#c8372d]"
-                          : current
-                            ? "bg-[#2563eb]"
-                            : completed
-                              ? "bg-[#111214]"
-                              : "bg-[#e5e7eb]";
-
-                        return (
-                          <div key={step} className="space-y-2">
-                            <div
-                              className={`h-1.5 w-full rounded-full ${barClass}`}
-                            />
-                            <p
-                              className={`text-[12px] ${
-                                stepRescue
-                                  ? "font-medium text-[#c8372d]"
-                                  : current
-                                    ? "font-medium text-[#111214]"
-                                    : completed
-                                      ? "text-[#52555d]"
-                                      : "text-[#8e9098]"
-                              }`}
-                            >
-                              {idx + 1}. {step}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Clean Hairline Metadata Line */}
-                    <div className="pt-3 border-t border-black/[0.045] flex flex-col md:flex-row md:items-center justify-between gap-2 text-[12.5px]">
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[#52555d]">
-                        <span>
-                          <span className="text-[#8e9098]">Pending with:</span>{" "}
-                          <span className="font-medium text-[#111214]">
-                            {app.currentOwner}
-                          </span>
+                      <div className="hidden lg:block pr-2">
+                        <span className="inline-flex h-8 items-center rounded-full bg-[#F3F4F3] px-3 text-[12px]/[16px] font-medium text-[#111111] whitespace-nowrap">
+                          {shortPortal}
                         </span>
-                        <span className="text-[#8e9098]">{app.statusNote}</span>
                       </div>
-                      <span className="text-[12px] text-[#8e9098] shrink-0">
-                        {app.demoWindowLabel}
+
+                      <div>
+                        <StatusIndicator status={status} label={app.stage} />
+                      </div>
+
+                      <div className="hidden lg:block text-[13px]/[18px] text-[#6B716E] truncate pr-2">
+                        {app.currentOwner}
+                      </div>
+
+                      <div className="hidden lg:block text-right text-[13px]/[18px] font-medium text-[#111111] tabular-nums">
+                        {app.stageIndex + 1} / 5
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedApp(app);
+                          }}
+                          aria-label={`Inspect ${app.schemeName}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111] hover:bg-[#ECEEEC] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111]"
+                        >
+                          <ArrowUpRightIcon size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Mobile List Cards (< 768px) with 4px left status stripe */}
+            <div className="md:hidden space-y-2">
+              {visibleApps.map((app) => {
+                const status = mapStageStatus(app.stage);
+                const dotColor = STATUS_TOKENS[status].dot;
+                return (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => setSelectedApp(app)}
+                    className="w-full text-left rounded-[14px] bg-[#F5F5F5] px-4 py-3.5 space-y-2 min-h-[56px] active:bg-[#ECEEEC] cursor-pointer"
+                    style={{ boxShadow: `inset 4px 0 0 ${dotColor}` }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[14px]/[20px] font-medium text-[#111111]">
+                        {app.schemeName}
+                      </p>
+                      <StatusIndicator
+                        status={status}
+                        label={app.stage}
+                        className="shrink-0"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex h-7 items-center rounded-full bg-white px-3 text-[12px]/[16px] font-medium text-[#111111]">
+                        {app.portalContext.split(" · ")[0]}
+                      </span>
+                      <span className="text-[12px]/[16px] text-[#6B716E] tabular-nums">
+                        Stage {app.stageIndex + 1}/5
                       </span>
                     </div>
-                  </article>
+                  </button>
                 );
               })}
             </div>
-          )}
-        </section>
+          </>
+        )}
+      </section>
 
-        {/* Verification & Activity History (soft pill rows matching Overview) */}
-        <section
-          aria-labelledby="tracker-history-heading"
-          className="ref-card p-6 sm:p-7 space-y-4"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2
-              id="tracker-history-heading"
-              className="font-text text-[16px] font-normal text-[#26282e]"
-            >
-              Verification &amp; Activity History
-            </h2>
-            <span className="text-[12.5px] text-[#8e9098]">
-              {DEMO_AGENT_ACTIVITY.length} recent events
-            </span>
-          </div>
+      {/* Application & Verification History Card (Standard 2.3 card below) */}
+      <section
+        aria-labelledby="tracker-history-heading"
+        className="finvero-card p-4 sm:p-5 space-y-4"
+      >
+        <div className="flex items-center justify-between gap-2 min-h-[44px]">
+          <h2
+            id="tracker-history-heading"
+            className="text-[16px]/[24px] font-medium text-[#111111]"
+          >
+            Verification &amp; Activity History
+          </h2>
+          <span className="text-[12px]/[16px] text-[#6B716E]">
+            {DEMO_AGENT_ACTIVITY.length} recent events
+          </span>
+        </div>
 
-          <div className="space-y-2.5">
-            {DEMO_AGENT_ACTIVITY.map((entry) => (
+        <div className="divide-y divide-[#ECEEEC]">
+          {DEMO_AGENT_ACTIVITY.map((entry) => {
+            const entryStatus: SemanticStatus =
+              entry.verb === "Detected"
+                ? "warning"
+                : entry.verb === "Checked"
+                  ? "success"
+                  : "info";
+            return (
               <div
                 key={entry.id}
-                className="rounded-[18px] bg-[#f8f9fb] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <p className="text-[14px] font-medium text-[#111214]">
+                  <p className="text-[14px]/[20px] font-medium text-[#111111]">
                     {entry.title}
                   </p>
-                  <p className="text-[12.5px] text-[#8e9098] mt-0.5">
+                  <p className="text-[13px]/[18px] text-[#6B716E] mt-0.5">
                     {entry.detail}
                   </p>
                 </div>
-                <span
-                  className={`text-[12.5px] font-medium shrink-0 ${
-                    entry.verb === "Detected"
-                      ? "text-[#c8372d]"
-                      : "text-[#52555d]"
-                  }`}
-                >
-                  {entry.verb}
-                </span>
+                <StatusIndicator
+                  status={entryStatus}
+                  label={entry.verb}
+                  className="shrink-0"
+                />
               </div>
-            ))}
-          </div>
-        </section>
-      </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Detail Drawer (440px Desktop) / Bottom Sheet (90vh Mobile) */}
+      <DetailDrawer
+        open={Boolean(selectedApp)}
+        onClose={() => setSelectedApp(null)}
+        title={selectedApp?.schemeName ?? "Application Details"}
+      >
+        {selectedApp ? (
+          <>
+            <div className="space-y-4">
+              <StatusBadge
+                status={mapStageStatus(selectedApp.stage)}
+                label={selectedApp.stage}
+                size="lg"
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#ECEEEC]">
+                <div>
+                  <p className="text-[12px]/[16px] text-[#6B716E]">Portal</p>
+                  <p className="text-[14px]/[22px] font-medium text-[#111111] mt-0.5">
+                    {selectedApp.portalContext}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[12px]/[16px] text-[#6B716E]">
+                    Pending With
+                  </p>
+                  <p className="text-[14px]/[22px] font-medium text-[#111111] mt-0.5">
+                    {selectedApp.currentOwner}
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
+                  <p className="text-[12px]/[16px] text-[#6B716E]">
+                    Current Status Note
+                  </p>
+                  <p className="text-[14px]/[22px] text-[#111111] mt-0.5">
+                    {selectedApp.statusNote}
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
+                  <p className="text-[12px]/[16px] text-[#6B716E]">Window</p>
+                  <p className="text-[13px]/[18px] text-[#6B716E] mt-0.5">
+                    {selectedApp.demoWindowLabel}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Vertical Stage Timeline (Section 9) */}
+            <div className="pt-4 border-t border-[#ECEEEC] space-y-4">
+              <h3 className="text-[15px]/[22px] font-medium text-[#111111]">
+                Application Stage Timeline
+              </h3>
+
+              <ol className="space-y-5">
+                {STAGE_STEPS.map((step, idx) => {
+                  const completed = idx < selectedApp.stageIndex;
+                  const current = idx === selectedApp.stageIndex;
+                  const stepStatus: SemanticStatus =
+                    current && selectedApp.stage === "Rescue Needed"
+                      ? "danger"
+                      : current
+                        ? "info"
+                        : completed
+                          ? "success"
+                          : "neutral";
+                  const dotColor = STATUS_TOKENS[stepStatus].dot;
+                  const isLast = idx === STAGE_STEPS.length - 1;
+
+                  return (
+                    <li key={step} className="relative pl-7">
+                      {!isLast ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-[5px] top-4 bottom-[-24px] w-[2px] bg-[#ECEEEC]"
+                        />
+                      ) : null}
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-1 h-3 w-3 rounded-full"
+                        style={{
+                          backgroundColor: dotColor,
+                          boxShadow: current
+                            ? `0 0 0 4px ${dotColor}40`
+                            : undefined,
+                        }}
+                      />
+                      <p className="text-[14px]/[20px] font-medium text-[#111111]">
+                        {idx + 1}. {step}
+                      </p>
+                      <p className="text-[12px]/[16px] text-[#6B716E]">
+                        {current
+                          ? selectedApp.currentOwner
+                          : completed
+                            ? "Completed in demo timeline"
+                            : "Upcoming stage"}
+                      </p>
+                      {current ? (
+                        <p className="mt-1 text-[13px]/[18px] text-[#111111]">
+                          {selectedApp.statusNote}
+                        </p>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+
+            <div className="pt-4 border-t border-[#ECEEEC] flex flex-col sm:flex-row gap-3">
+              <ButtonLink
+                href="/documents"
+                variant="secondary"
+                className="flex-1"
+              >
+                Health Report
+              </ButtonLink>
+              <ButtonLink
+                href={selectedApp.href}
+                variant="primary"
+                className="flex-1"
+              >
+                {selectedApp.stage === "Rescue Needed"
+                  ? "Open Rescue"
+                  : selectedApp.hasBlocker
+                    ? "Resolve Blocker"
+                    : "Review Docs"}
+              </ButtonLink>
+            </div>
+          </>
+        ) : null}
+      </DetailDrawer>
     </div>
   );
 }

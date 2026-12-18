@@ -2,151 +2,163 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { HavihaMark, ShieldCheckIcon } from "@/components/Icons";
+import {
+  DocumentsNavIcon,
+  EligibilityNavIcon,
+  HavihaMark,
+  OverviewNavIcon,
+  RescueNavIcon,
+  TrackerNavIcon,
+} from "@/components/Icons";
 
-const NAV_ROUTES = [
-  { href: "/", label: "Overview" },
-  { href: "/eligibility", label: "Eligibility & Alternatives" },
-  { href: "/documents", label: "Documents & Health" },
-  { href: "/rescue", label: "Rescue Assistant" },
-  { href: "/tracker", label: "Tracker" },
+const NAV_ITEMS = [
+  {
+    href: "/",
+    label: "Overview",
+    mobileLabel: "Overview",
+    icon: OverviewNavIcon,
+  },
+  {
+    href: "/eligibility",
+    label: "Eligibility & Alternatives",
+    mobileLabel: "Eligibility",
+    icon: EligibilityNavIcon,
+  },
+  {
+    href: "/documents",
+    label: "Documents & Health",
+    mobileLabel: "Documents",
+    icon: DocumentsNavIcon,
+  },
+  {
+    href: "/rescue",
+    label: "Rescue Assistant",
+    mobileLabel: "Rescue",
+    icon: RescueNavIcon,
+  },
+  {
+    href: "/tracker",
+    label: "Application Tracker",
+    mobileLabel: "Tracker",
+    icon: TrackerNavIcon,
+  },
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isOverview = pathname === "/";
-  const mobileNavRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    const activeLink = mobileNavRef.current?.querySelector<HTMLElement>(
-      '[data-active="true"]'
-    );
-    activeLink?.scrollIntoView({
-      inline: "center",
-      block: "nearest",
-      behavior: "auto",
-    });
-  }, [pathname]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f4f5f7] text-[#111214] relative overflow-x-clip">
-      {/* Continuous reference atmospheric blue gradient across nav & hero */}
-      {isOverview ? (
-        <div
-          aria-hidden="true"
-          className="hero-blue-horizon pointer-events-none absolute inset-x-0 top-0 h-[760px] sm:h-[670px] lg:h-[560px]"
-        />
-      ) : (
-        <div
-          aria-hidden="true"
-          className="hero-blue-subpage pointer-events-none absolute inset-x-0 top-0 h-[340px] sm:h-[300px] lg:h-[235px]"
-        />
-      )}
+    <div className="min-h-screen flex flex-col text-[#111111] overflow-x-clip">
+      {/* Top Bar: 56px mobile, 72px tablet/desktop */}
+      <header className="h-14 sm:h-[72px] px-4 sm:px-6 lg:pl-6 lg:pr-8 flex items-center justify-between gap-3 shrink-0">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2.5 rounded-full focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2"
+        >
+          <HavihaMark className="h-7 w-7" />
+          <span className="text-[18px]/[24px] font-semibold tracking-tight text-[#111111]">
+            HAVIHA
+          </span>
+        </Link>
 
-      <header className="relative z-10 text-white">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-4 py-4 sm:py-5">
-            {/* Left Brand Mark */}
-            <Link
-              href="/"
-              className="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#93c5fd] rounded-lg shrink-0"
-            >
-              <HavihaMark className="h-7 w-7 text-white" />
-              <span className="font-display text-[16px] font-semibold tracking-tight">
-                HAVIHA
-              </span>
-            </Link>
-
-            {/* Centered Open Pill Navigation (identical across all 5 routes) */}
-            <nav
-              aria-label="Primary"
-              className="hidden lg:flex items-center gap-1"
-            >
-              {NAV_ROUTES.map((route) => {
-                const active =
-                  route.href === "/"
-                    ? pathname === "/"
-                    : pathname.startsWith(route.href);
-
-                return (
-                  <Link
-                    key={route.href}
-                    href={route.href}
-                    className={`rounded-full px-4 py-1.5 text-[13px] transition-colors whitespace-nowrap ${
-                      active
-                        ? "bg-white/18 backdrop-blur-md text-white font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
-                        : "text-white/80 hover:text-white hover:bg-white/10 font-normal"
-                    }`}
-                  >
-                    {route.label}
-                  </Link>
-                );
-              })}
-            </nav>
-
-            {/* Right Compact Utility Pair */}
-            <div className="flex items-center gap-2 shrink-0">
-              <span
-                title="Synthetic demonstration data"
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-medium bg-white/15 backdrop-blur-md text-white/95 border border-white/15"
-              >
-                <ShieldCheckIcon className="h-3.5 w-3.5" />
-                <span>Demo Data</span>
-              </span>
-              <span
-                aria-hidden="true"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#111214] text-white font-display text-[13px] font-semibold shadow-xs"
-              >
-                H
-              </span>
-            </div>
-          </div>
-
-          {/* Mobile / Tablet Scrollable Pill Navigation */}
-          <nav
-            ref={mobileNavRef}
-            aria-label="Mobile Primary"
-            className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-3 pt-0.5 no-scrollbar"
+        {/* Existing top-right context only (no invented search/bell/settings) */}
+        <div className="flex items-center gap-3">
+          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white border border-[#ECEEEC] px-3 py-1.5 text-[12px]/[16px] font-medium text-[#6B716E] shadow-[0_1px_2px_rgba(17,17,17,0.04)]">
+            <span className="h-2 w-2 rounded-full bg-[#5EEA8F]" />
+            Synthetic Demo · Telangana
+          </span>
+          <span
+            aria-label="Ananya demonstration profile"
+            className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-[#0A0A0A] text-white text-[14px]/[20px] font-medium"
           >
-            {NAV_ROUTES.map((route) => {
-              const active =
-                route.href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(route.href);
-
-              return (
-                <Link
-                  key={route.href}
-                  href={route.href}
-                  data-active={active ? "true" : undefined}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12.5px] transition-colors ${
-                    active
-                      ? "bg-white/20 backdrop-blur-md text-white font-medium"
-                      : "bg-white/10 text-white/85 hover:bg-white/18"
-                  }`}
-                >
-                  {route.label}
-                </Link>
-              );
-            })}
-          </nav>
+            A
+          </span>
         </div>
       </header>
 
-      <main className="relative z-10 flex-1">{children}</main>
+      {/* Fixed Left Icon Rail (>= 640px) */}
+      <nav
+        aria-label="Primary navigation"
+        className="hidden sm:flex fixed left-4 top-24 z-30 w-14 flex-col items-center gap-2 rounded-full bg-white border border-[#ECEEEC] p-1.5 shadow-[0_1px_2px_rgba(17,17,17,0.04),0_8px_24px_-8px_rgba(17,17,17,0.06)]"
+      >
+        {NAV_ITEMS.map((item) => {
+          const active =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname.startsWith(item.href);
+          const Icon = item.icon;
 
-      <footer className="relative z-10 mt-12 border-t border-black/[0.06] bg-[#f4f5f7]">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[12px] text-[#8e9098]">
-          <p>
-            <span className="font-medium text-[#52555d]">HAVIHA</span> ·
-            Scholarship Readiness &amp; Protection for Telangana Students
-          </p>
-          <p>
-            Demonstration dataset · Verify official rules on TS ePASS &amp; NSP
-          </p>
+          return (
+            <div key={item.href} className="relative group">
+              <Link
+                href={item.href}
+                aria-label={item.label}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-11 w-11 items-center justify-center rounded-full transition-all duration-150 focus-visible:outline-2 focus-visible:outline-[#111111] focus-visible:outline-offset-2 ${
+                  active
+                    ? "bg-[#5EEA8F] text-[#0A0A0A] ring-4 ring-[#5EEA8F]/25"
+                    : "bg-transparent text-[#6B716E] hover:bg-[#F5F5F5] hover:text-[#111111]"
+                }`}
+              >
+                <Icon size={20} />
+              </Link>
+              <span
+                role="tooltip"
+                className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 absolute left-[56px] top-1/2 -translate-y-1/2 rounded-full bg-[#0A0A0A] text-white px-3 py-1.5 text-[12px]/[16px] font-medium whitespace-nowrap shadow-[0_1px_3px_rgba(17,17,17,0.08)]"
+              >
+                {item.label}
+              </span>
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Main Content Area */}
+      <main className="flex-1 sm:ml-[88px] pb-[88px] sm:pb-10">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-2">
+          {children}
         </div>
-      </footer>
+      </main>
+
+      {/* Fixed Bottom Tab Bar (< 640px) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="sm:hidden fixed inset-x-0 bottom-0 z-40 h-[calc(64px+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] bg-white border-t border-[#ECEEEC] grid grid-cols-5"
+      >
+        {NAV_ITEMS.map((item) => {
+          const active =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname.startsWith(item.href);
+          const Icon = item.icon;
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className="flex flex-col items-center justify-center gap-0.5 px-1 focus-visible:outline-2 focus-visible:outline-[#111111]"
+            >
+              <span
+                className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
+                  active
+                    ? "bg-[#E3FAEA] text-[#111111]"
+                    : "bg-transparent text-[#6B716E]"
+                }`}
+              >
+                <Icon size={22} />
+              </span>
+              <span
+                className={`text-[11px]/[14px] font-medium truncate max-w-full ${
+                  active ? "text-[#111111]" : "text-[#6B716E]"
+                }`}
+              >
+                {item.mobileLabel}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

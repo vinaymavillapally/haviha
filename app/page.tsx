@@ -6,30 +6,27 @@ import { ContextualAssistantCard } from "@/components/overview/ContextualAssista
 
 export default function OverviewPage() {
   return (
-    <div className="pb-12">
-      {/* 1. Hero: Scholarship Readiness Score & Stacked Frosted Pass */}
+    <div className="space-y-6 sm:space-y-8">
+      {/* Hero (no card) + Action Row */}
       <HeroReadiness />
 
-      {/* Reference-matched 2-row Bento Grid */}
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 relative z-10 space-y-4">
-        {/* Upper Bento Row: Document & Application Health Chart + 2x2 Protection Tiles */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          <div className="lg:col-span-7">
-            <DocumentHealthChartCard />
-          </div>
-          <div className="lg:col-span-5">
-            <ProtectionTilesGrid />
-          </div>
+      {/* Row 1: Slot A (7 cols) + Slot B 2x2 (5 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+        <div className="lg:col-span-7">
+          <DocumentHealthChartCard />
         </div>
+        <div className="lg:col-span-5">
+          <ProtectionTilesGrid />
+        </div>
+      </div>
 
-        {/* Lower Bento Row: Critical Issues & Agent Activity + Contextual Assistant */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          <div className="lg:col-span-7">
-            <CriticalAndActivityCard />
-          </div>
-          <div className="lg:col-span-5">
-            <ContextualAssistantCard />
-          </div>
+      {/* Row 2: Critical Issues & Activity (7 cols) + Contextual Assistant (5 cols) per Decision 2 */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+        <div className="lg:col-span-7">
+          <CriticalAndActivityCard />
+        </div>
+        <div className="lg:col-span-5">
+          <ContextualAssistantCard />
         </div>
       </div>
     </div>
