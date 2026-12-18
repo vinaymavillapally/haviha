@@ -38,6 +38,7 @@ yarn-error.log*
 # python & backend
 .venv/
 backend/.venv/
+.pytest_cache/
 __pycache__/
 *.py[cod]
 *$py.class

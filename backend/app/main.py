@@ -5,11 +5,12 @@ from contextlib import asynccontextmanager
 import logging
 
 from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes.health import router as health_router
+from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.database import engine, init_db
 
@@ -62,7 +63,7 @@ def create_app() -> FastAPI:
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content={
                 "detail": "Request validation failed",
-                "errors": exc.errors(),
+                "errors": jsonable_encoder(exc.errors()),
                 "service": settings.service_name,
             },
         )
@@ -80,7 +81,7 @@ def create_app() -> FastAPI:
             },
         )
 
-    application.include_router(health_router, prefix=settings.api_prefix)
+    application.include_router(api_router, prefix=settings.api_prefix)
     return application
 
 
