@@ -10,16 +10,35 @@ import {
   DocumentIcon,
   UploadIcon,
 } from "@/components/Icons";
-import { SectionHeader } from "@/components/ui/SectionHeader";
 import { StatusPill, type PillTone } from "@/components/ui/StatusPill";
+import { SubpageHero } from "@/components/ui/SubpageHero";
 import { DEMO_DOCUMENTS, DEMO_READINESS } from "@/lib/demo-data";
 import type { CoreDocumentId, VerificationStatus } from "@/lib/types";
 
-const STATUS_META: Record<VerificationStatus, { label: string; tone: PillTone }> = {
-  verified: { label: "Aligned (Demo)", tone: "emerald" },
-  mismatch: { label: "Mismatch Flagged", tone: "coral" },
-  missing: { label: "Missing File", tone: "amber" },
-  pending: { label: "Pending Check", tone: "neutral" },
+const STATUS_META: Record<
+  VerificationStatus,
+  { label: string; tone: PillTone; barClass: string }
+> = {
+  verified: {
+    label: "Aligned (Demo)",
+    tone: "emerald",
+    barClass: "bg-[#15803d]",
+  },
+  mismatch: {
+    label: "Mismatch Flagged",
+    tone: "coral",
+    barClass: "bg-[#d93829]",
+  },
+  missing: {
+    label: "Missing File",
+    tone: "amber",
+    barClass: "bg-[#d97706]",
+  },
+  pending: {
+    label: "Pending Check",
+    tone: "neutral",
+    barClass: "bg-[#8e9098]",
+  },
 };
 
 export function DocumentsWorkspace() {
@@ -39,8 +58,11 @@ export function DocumentsWorkspace() {
   const verifiedCount = DEMO_DOCUMENTS.filter(
     (d) => d.status === "verified"
   ).length;
-  const issueCount = DEMO_DOCUMENTS.filter(
-    (d) => d.status === "mismatch" || d.status === "missing"
+  const mismatchCount = DEMO_DOCUMENTS.filter(
+    (d) => d.status === "mismatch"
+  ).length;
+  const missingCount = DEMO_DOCUMENTS.filter(
+    (d) => d.status === "missing"
   ).length;
 
   const stagedFile = stagedFiles[selectedDoc.id];
@@ -61,123 +83,137 @@ export function DocumentsWorkspace() {
   }
 
   return (
-    <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8 py-8 space-y-7">
-      <SectionHeader
+    <div className="pb-12">
+      <SubpageHero
         eyebrow="AI Document Verification & Application Health Report"
         title="Documents & Health"
-        description="Inspect the 6 core scholarship documents for field inconsistencies and missing files. Live Gemini Vision extraction and Python validation rules will run via FastAPI."
+        description="Inspect the six core scholarship documents for field inconsistencies and missing uploads. Structured Gemini Vision extraction connects via FastAPI."
         rightSlot={
-          <StatusPill tone="amber">
-            Synthetic Extraction Preview · FastAPI Pending
-          </StatusPill>
+          <div className="rounded-[18px] bg-[#102b55]/35 lg:bg-white/15 backdrop-blur-md border border-white/20 px-5 py-3.5 text-white flex items-center gap-4">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/75">
+                Document Health
+              </p>
+              <p className="mt-0.5 font-display text-[28px] font-medium tracking-tight tabular-nums leading-none">
+                {DEMO_READINESS.score}
+                <span className="text-white/55">.0 / 100</span>
+              </p>
+            </div>
+            <Link
+              href="/rescue"
+              className="rounded-full bg-white text-[#111214] px-4 py-2 text-[12.5px] font-medium hover:bg-[#f4f5f7] transition-colors whitespace-nowrap"
+            >
+              Rescue Draft →
+            </Link>
+          </div>
         }
       />
 
-      {/* Application Health Report Summary Strip */}
-      <section className="editorial-card p-5 sm:p-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-4 flex items-center gap-4">
-            <div className="rounded-2xl bg-[#fdf1ec] border border-[#f4d2c3] px-4 py-3 text-center shrink-0">
-              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#983214]">
-                Health Score
-              </p>
-              <p className="text-[28px] font-semibold text-[#121316] tabular-nums leading-tight">
-                {DEMO_READINESS.score}
-                <span className="text-[14px] text-[#8b8d93]">/100</span>
-              </p>
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 space-y-5">
+        {/* Overall Document Coverage Bar */}
+        <section
+          aria-label="Overall document health summary"
+          className="ref-card p-5 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2">
+              <span className="font-display text-[22px] font-medium text-[#111214] tabular-nums">
+                {verifiedCount}
+                <span className="text-[#9a9ca3]">
+                  /{DEMO_DOCUMENTS.length}
+                </span>
+              </span>
+              <span className="text-[13px] text-[#52555d]">
+                core documents aligned in synthetic demonstration checks
+              </span>
             </div>
-            <div>
-              <h2 className="text-[16px] font-semibold text-[#121316]">
-                Application Health Report
+            <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#52555d]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#15803d]" />
+                {verifiedCount} Aligned
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#d93829]" />
+                {mismatchCount} Mismatch
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#d97706]" />
+                {missingCount} Missing
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            {DEMO_DOCUMENTS.map((doc) => {
+              const meta = STATUS_META[doc.status];
+              const isSelected = doc.id === selectedDoc.id;
+              return (
+                <button
+                  key={doc.id}
+                  type="button"
+                  onClick={() => setSelectedId(doc.id)}
+                  className={`text-left rounded-xl p-2 border transition-colors cursor-pointer ${
+                    isSelected
+                      ? "bg-[#f4f5f7] border-[#111214]"
+                      : "bg-white border-black/[0.06] hover:border-[#2563eb]"
+                  }`}
+                >
+                  <div className={`h-1.5 w-full rounded-full ${meta.barClass}`} />
+                  <p className="mt-1.5 text-[11.5px] font-medium text-[#111214] truncate">
+                    {doc.shortName}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Master–Detail Verification Console */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left: Unified 6-Document Vault Ledger */}
+          <aside
+            aria-label="Supported document types"
+            className="lg:col-span-5 ref-card overflow-hidden divide-y divide-black/[0.06]"
+          >
+            <div className="px-5 py-3.5 bg-[#fafbfc] flex items-center justify-between">
+              <h2 className="font-display text-[15px] font-medium text-[#111214]">
+                Six Core Documents
               </h2>
-              <p className="text-[12.5px] text-[#5c5e64] mt-0.5 leading-relaxed">
-                {verifiedCount} of 6 core documents aligned · {issueCount}{" "}
-                blockers flagged in demo checks.
-              </p>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5 space-y-2">
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="font-medium text-[#121316]">
-                Required Document Coverage (Demo)
-              </span>
-              <span className="tabular-nums text-[#5c5e64]">
-                {verifiedCount} aligned · 1 mismatch · 1 missing
+              <span className="text-[11.5px] text-[#8e9098]">
+                Select row to inspect
               </span>
             </div>
-            <div className="grid grid-cols-6 gap-1.5">
-              {DEMO_DOCUMENTS.map((doc) => {
-                const color =
-                  doc.status === "verified"
-                    ? "bg-[#15803d]"
-                    : doc.status === "mismatch"
-                      ? "bg-[#b91c1c]"
-                      : "bg-[#d97706]";
-                return (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() => setSelectedId(doc.id)}
-                    title={doc.name}
-                    className={`h-2.5 rounded-full ${color} cursor-pointer transition-opacity hover:opacity-80`}
-                  />
-                );
-              })}
-            </div>
-            <p className="text-[11.5px] text-[#66686e]">
-              Click any segment or document card below to inspect deterministic
-              field checks vs. HAVIHA guidance.
-            </p>
-          </div>
 
-          <div className="lg:col-span-3 flex lg:justify-end">
-            <Link
-              href="/rescue"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#121316] text-white px-4 py-2 text-[12.5px] font-medium hover:bg-[#c84b20] transition-colors"
-            >
-              Draft Rescue Clarification
-              <ArrowRightIcon className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      </section>
+            {DEMO_DOCUMENTS.map((doc) => {
+              const meta = STATUS_META[doc.status];
+              const isActive = doc.id === selectedDoc.id;
 
-      {/* Split Inspector: 6 Core Documents Rail + Field-by-Field Verification */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Rail: 6 Core Documents */}
-        <aside className="lg:col-span-5 space-y-2.5">
-          {DEMO_DOCUMENTS.map((doc) => {
-            const meta = STATUS_META[doc.status];
-            const isActive = doc.id === selectedDoc.id;
-
-            return (
-              <button
-                key={doc.id}
-                type="button"
-                onClick={() => setSelectedId(doc.id)}
-                className={`w-full text-left rounded-2xl p-4 border transition-all cursor-pointer ${
-                  isActive
-                    ? "bg-white border-[#121316] shadow-sm"
-                    : "bg-white/80 border-[#e6e4de] hover:border-[#c84b20]"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+              return (
+                <button
+                  key={doc.id}
+                  type="button"
+                  onClick={() => setSelectedId(doc.id)}
+                  className={`w-full text-left px-5 py-4 flex items-center justify-between gap-3 transition-colors cursor-pointer border-l-[3px] ${
+                    isActive
+                      ? "bg-[#f6f9ff] border-l-[#2563eb]"
+                      : "bg-white border-l-transparent hover:bg-[#fafbfc]"
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
                     <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-xl border ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
                         isActive
-                          ? "bg-[#121316] text-white border-[#121316]"
-                          : "bg-[#f6f6f4] text-[#5c5e64] border-[#e6e4de]"
+                          ? "bg-[#102b55] text-white border-[#102b55]"
+                          : "bg-[#f4f5f7] text-[#52555d] border-black/[0.05]"
                       }`}
                     >
                       <DocumentIcon className="h-4 w-4" />
                     </span>
-                    <div>
-                      <p className="text-[14px] font-semibold text-[#121316]">
+                    <div className="min-w-0">
+                      <p className="text-[13.5px] font-medium text-[#111214] truncate">
                         {doc.name}
                       </p>
-                      <p className="text-[11.5px] text-[#66686e]">
+                      <p className="text-[11.5px] text-[#8e9098] truncate">
                         {stagedFiles[doc.id]
                           ? `Staged locally: ${stagedFiles[doc.id]?.name}`
                           : doc.fileName ?? "No file attached"}
@@ -185,154 +221,157 @@ export function DocumentsWorkspace() {
                     </div>
                   </div>
                   <StatusPill tone={meta.tone}>{meta.label}</StatusPill>
-                </div>
-              </button>
-            );
-          })}
-        </aside>
+                </button>
+              );
+            })}
+          </aside>
 
-        {/* Right Detail Panel */}
-        <section className="lg:col-span-7 editorial-card p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#f0efeb] pb-4">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <StatusPill tone={STATUS_META[selectedDoc.status].tone}>
-                  {STATUS_META[selectedDoc.status].label}
-                </StatusPill>
-                <span className="text-[11.5px] text-[#66686e]">
-                  Core Vault Slot
+          {/* Right: Structured Field Inspection & Correction Panel */}
+          <section className="lg:col-span-7 ref-card p-5 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-black/[0.06]">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <StatusPill tone={STATUS_META[selectedDoc.status].tone}>
+                    {STATUS_META[selectedDoc.status].label}
+                  </StatusPill>
+                  <span className="text-[11.5px] text-[#8e9098]">
+                    Vault Slot · Synthetic Extraction Preview
+                  </span>
+                </div>
+                <h2 className="font-display text-[22px] font-medium tracking-tight text-[#111214]">
+                  {selectedDoc.name}
+                </h2>
+              </div>
+
+              {/* Honest local file staging */}
+              <label className="inline-flex items-center gap-2 rounded-full border border-black/[0.1] bg-[#f4f5f7] px-4 py-2 text-[12.5px] font-medium text-[#111214] hover:border-[#2563eb] hover:bg-white cursor-pointer transition-colors">
+                <UploadIcon className="h-4 w-4 text-[#2563eb]" />
+                <span>
+                  {stagedFile ? "Replace Staged File" : "Upload Preview"}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  className="sr-only"
+                  onChange={(e) =>
+                    handleLocalFileSelect(selectedDoc.id, e.target.files)
+                  }
+                />
+              </label>
+            </div>
+
+            {stagedFile ? (
+              <div className="rounded-2xl bg-[#eff6ff] border border-[#dbeafe] p-3.5 text-[12.5px] text-[#102b55]">
+                <p className="font-semibold">
+                  File staged in browser: {stagedFile.name} ({stagedFile.sizeKb}{" "}
+                  KB)
+                </p>
+                <p className="mt-0.5 text-[#2563eb]">
+                  Gemini Vision extraction and Python validation rules have not
+                  run yet—they will execute once the FastAPI upload endpoint is
+                  connected.
+                </p>
+              </div>
+            ) : null}
+
+            {/* Rule Validation vs AI Explanation */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-2xl bg-[#f4f5f7] border border-black/[0.05] p-4 space-y-1.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#52555d]">
+                  Validation Rule Check (Demo)
+                </p>
+                <p className="text-[13px] text-[#111214] leading-relaxed">
+                  {selectedDoc.deterministicCheck}
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#eff6ff]/70 border border-[#dbeafe] p-4 space-y-1.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#102b55]">
+                  HAVIHA Explanation (Demo)
+                </p>
+                <p className="text-[13px] text-[#111214] leading-relaxed">
+                  {selectedDoc.aiExplanation}
+                </p>
+              </div>
+            </div>
+
+            {/* Extracted Fields Matrix */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[14px] font-semibold text-[#111214]">
+                  Extracted Information &amp; Consistency Matrix
+                </h3>
+                <span className="text-[11.5px] text-[#8e9098]">
+                  Synthetic Demo · Target: Gemini Vision → Python
                 </span>
               </div>
-              <h2 className="text-[20px] font-semibold text-[#121316]">
-                {selectedDoc.name}
-              </h2>
+
+              {selectedDoc.extractedFields.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-black/[0.15] bg-[#fafbfc] p-6 text-center space-y-1.5">
+                  <p className="text-[13.5px] font-medium text-[#111214]">
+                    No extracted fields—this document slot is empty.
+                  </p>
+                  <p className="text-[12.5px] text-[#52555d]">
+                    {selectedDoc.recommendedAction}
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-black/[0.06] bg-white overflow-hidden divide-y divide-black/[0.05]">
+                  {selectedDoc.extractedFields.map((field) => (
+                    <div
+                      key={field.label}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3"
+                    >
+                      <div>
+                        <p className="text-[11.5px] text-[#8e9098]">
+                          {field.label}
+                        </p>
+                        <p className="text-[13.5px] font-medium text-[#111214]">
+                          {field.value}
+                        </p>
+                      </div>
+                      <div>
+                        {field.matchesReference ? (
+                          <StatusPill tone="emerald">
+                            <CheckCircleIcon className="h-3.5 w-3.5" />
+                            Consistent (Demo)
+                          </StatusPill>
+                        ) : (
+                          <StatusPill tone="coral">
+                            <AlertTriangleIcon className="h-3.5 w-3.5" />
+                            {field.note ?? "Mismatch"}
+                          </StatusPill>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Honest local file staging control */}
-            <label className="inline-flex items-center gap-2 rounded-full border border-[#d5d2ca] bg-[#f6f6f4] px-3.5 py-2 text-[12.5px] font-medium text-[#121316] hover:border-[#121316] cursor-pointer transition-colors">
-              <UploadIcon className="h-4 w-4 text-[#c84b20]" />
-              <span>{stagedFile ? "Change Local File" : "Select File Preview"}</span>
-              <input
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                className="sr-only"
-                onChange={(e) =>
-                  handleLocalFileSelect(selectedDoc.id, e.target.files)
-                }
-              />
-            </label>
-          </div>
-
-          {stagedFile ? (
-            <div className="rounded-2xl bg-[#eff4ff] border border-[#dbeafe] p-3.5 text-[12.5px] text-[#1e3a8a]">
-              <p className="font-semibold">
-                File staged in browser: {stagedFile.name} ({stagedFile.sizeKb}{" "}
-                KB)
-              </p>
-              <p className="mt-0.5 text-[#1d4ed8]">
-                Gemini Vision structured extraction and Python rule validation
-                have not run yet—they will execute automatically once the
-                FastAPI upload endpoint is connected.
-              </p>
-            </div>
-          ) : null}
-
-          {/* Deterministic Check vs AI Explanation */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-2xl bg-[#f6f6f4] border border-[#e6e4de] p-4 space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5c5e64]">
-                Validation Rule Output (Demo)
-              </p>
-              <p className="text-[13px] text-[#121316] leading-relaxed">
-                {selectedDoc.deterministicCheck}
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-[#fdf1ec]/70 border border-[#f4d2c3] p-4 space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#983214]">
-                HAVIHA Explanation (Demo)
-              </p>
-              <p className="text-[13px] text-[#121316] leading-relaxed">
-                {selectedDoc.aiExplanation}
-              </p>
-            </div>
-          </div>
-
-          {/* Extracted Fields Matrix */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-[14px] font-semibold text-[#121316]">
-                Structured Extraction &amp; Cross-Check Matrix (Synthetic Demo)
-              </h3>
-              <span className="text-[11.5px] text-[#66686e]">
-                Target: Gemini Vision → Python Rules
-              </span>
-            </div>
-
-            {selectedDoc.extractedFields.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#d5d2ca] bg-[#faf9f7] p-6 text-center space-y-2">
-                <p className="text-[13.5px] font-medium text-[#121316]">
-                  No extracted fields available because this document slot is empty.
+            {/* Correction Guidance Strip */}
+            <div className="rounded-2xl bg-[#0e0f12] text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#93c5fd]">
+                  Correction Guidance
                 </p>
-                <p className="text-[12.5px] text-[#5c5e64]">
+                <p className="text-[13px] text-white/90 mt-0.5 leading-snug">
                   {selectedDoc.recommendedAction}
                 </p>
               </div>
-            ) : (
-              <div className="divide-y divide-[#f0efeb] rounded-2xl border border-[#e6e4de] bg-white overflow-hidden">
-                {selectedDoc.extractedFields.map((field) => (
-                  <div
-                    key={field.label}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3"
-                  >
-                    <div>
-                      <p className="text-[11.5px] font-medium text-[#66686e]">
-                        {field.label}
-                      </p>
-                      <p className="text-[13.5px] font-semibold text-[#121316]">
-                        {field.value}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {field.matchesReference ? (
-                        <StatusPill tone="emerald">
-                          <CheckCircleIcon className="h-3.5 w-3.5" />
-                          Consistent (Demo)
-                        </StatusPill>
-                      ) : (
-                        <StatusPill tone="coral">
-                          <AlertTriangleIcon className="h-3.5 w-3.5" />
-                          {field.note ?? "Mismatch"}
-                        </StatusPill>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Recommended Next Step */}
-          <div className="rounded-2xl bg-[#121316] text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#f29f67]">
-                Required Next Step
-              </p>
-              <p className="text-[13px] text-white/90 mt-0.5">
-                {selectedDoc.recommendedAction}
-              </p>
+              {selectedDoc.status === "mismatch" ||
+              selectedDoc.status === "missing" ? (
+                <Link
+                  href="/rescue"
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white text-[#111214] px-4 py-2 text-[12px] font-semibold hover:bg-[#eff6ff] transition-colors"
+                >
+                  Prepare Clarification
+                  <ArrowRightIcon className="h-3.5 w-3.5" />
+                </Link>
+              ) : null}
             </div>
-            {selectedDoc.status === "mismatch" || selectedDoc.status === "missing" ? (
-              <Link
-                href="/rescue"
-                className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white text-[#121316] px-4 py-1.5 text-[12px] font-semibold hover:bg-[#fdf1ec]"
-              >
-                Prepare Clarification
-                <ArrowRightIcon className="h-3.5 w-3.5" />
-              </Link>
-            ) : null}
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
     </div>
   );

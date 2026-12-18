@@ -10,13 +10,13 @@ export type PillTone =
   | "ink";
 
 const TONE_CLASSES: Record<PillTone, string> = {
-  neutral: "bg-[#f0efeb] text-[#5c5e64] border-[#e0ddd5]",
-  terracotta: "bg-[#fdf1ec] text-[#983214] border-[#f4d2c3]",
-  cobalt: "bg-[#eff4ff] text-[#1d4ed8] border-[#dbeafe]",
+  neutral: "bg-[#f4f5f7] text-[#52555d] border-black/[0.06]",
+  terracotta: "bg-[#eff6ff] text-[#102b55] border-[#dbeafe]",
+  cobalt: "bg-[#eff6ff] text-[#2563eb] border-[#dbeafe]",
   emerald: "bg-[#ecfdf3] text-[#15803d] border-[#bbf7d0]",
-  amber: "bg-[#fef3c7] text-[#b45309] border-[#fde68a]",
-  coral: "bg-[#fef2f2] text-[#b91c1c] border-[#fecaca]",
-  ink: "bg-[#121316] text-white border-[#121316]",
+  amber: "bg-[#fff4eb] text-[#b45309] border-[#fed7aa]",
+  coral: "bg-[#fef2f2] text-[#d93829] border-[#fecaca]",
+  ink: "bg-[#111214] text-white border-[#111214]",
 };
 
 export function StatusPill({

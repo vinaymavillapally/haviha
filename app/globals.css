@@ -79,6 +79,29 @@ body {
     );
 }
 
+.hero-blue-subpage {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(244, 245, 247, 0) 64%,
+      rgba(244, 245, 247, 0.78) 90%,
+      #f4f5f7 100%
+    ),
+    radial-gradient(
+      55% 85% at 88% 20%,
+      rgba(147, 197, 253, 0.5) 0%,
+      rgba(59, 130, 246, 0.2) 50%,
+      rgba(37, 99, 235, 0) 78%
+    ),
+    linear-gradient(
+      128deg,
+      #102b55 0%,
+      #163d7a 32%,
+      #2563eb 72%,
+      #3b82f6 100%
+    );
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
