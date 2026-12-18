@@ -1,26 +1,113 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --canvas: #f4f5f7;
+  --surface: #ffffff;
+  --surface-muted: #f2f3f5;
+  --ink: #111214;
+  --ink-secondary: #52555d;
+  --ink-muted: #8e9098;
+  --border-subtle: rgba(17, 18, 20, 0.06);
+  --border-strong: rgba(17, 18, 20, 0.12);
+
+  /* Approved Blue Gradient Palette */
+  --navy-deep: #102b55;
+  --blue-primary: #2563eb;
+  --blue-electric: #3b82f6;
+  --blue-soft: #93c5fd;
+
+  /* Semantic Verification & Protection Tokens */
+  --cobalt: #2563eb;
+  --cobalt-soft: #eff6ff;
+  --emerald: #15803d;
+  --emerald-soft: #ecfdf3;
+  --amber: #b45309;
+  --amber-soft: #fff4eb;
+  --coral: #d93829;
+  --coral-soft: #fef2f2;
+
+  /* Reference Typography Stacks (SF Pro Display / SF Pro Text) */
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--canvas);
+  --color-foreground: var(--ink);
+  --color-surface: var(--surface);
+  --font-sans: var(--font-text);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-text {
+  font-family: var(--font-text);
+}
+
+/* Faithful blue atmospheric gradient matching reference direction, glow & bottom fade */
+.hero-blue-horizon {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(244, 245, 247, 0) 62%,
+      rgba(244, 245, 247, 0.72) 88%,
+      #f4f5f7 100%
+    ),
+    radial-gradient(
+      58% 68% at 86% 36%,
+      rgba(147, 197, 253, 0.62) 0%,
+      rgba(59, 130, 246, 0.24) 46%,
+      rgba(37, 99, 235, 0) 76%
+    ),
+    linear-gradient(
+      128deg,
+      #102b55 0%,
+      #163d7a 28%,
+      #2563eb 64%,
+      #3b82f6 100%
+    );
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Reference card geometry, borders & diffused shadows */
+.ref-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  box-shadow:
+    0 1px 2px rgba(16, 43, 85, 0.03),
+    0 12px 32px -16px rgba(16, 43, 85, 0.1);
+}
+
+/* Compatibility alias for secondary routes */
+.editorial-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  box-shadow:
+    0 1px 2px rgba(16, 43, 85, 0.03),
+    0 12px 32px -16px rgba(16, 43, 85, 0.1);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
