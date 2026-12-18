@@ -101,6 +101,8 @@ cd backend
 - `POST /api/documents/{document_id}/verify` — Re-run Gemini Vision extraction and deterministic validation on a previously stored document
 - `DELETE /api/documents/{document_id}` — Safely delete a document's private file and database record
 - `GET /api/students/{student_id}/health` — Dynamically compute deterministic Application Health Score (0–100), completeness summary, requirement assessment, and correction checklist (optional `?scholarship_id=` filter)
+- `POST /api/rescue/ask` — Grounded Rescue Assistant answering rejection, delay, and correction questions in `English` or `Telugu` (with deterministic fallback if Gemini is unconfigured/unavailable)
+- `POST /api/rescue/generate-letter` — Generate grounded follow-up or grievance letters in `English` or `Telugu` from stored student, application, and health context
 
 ## Smart Eligibility Engine (`POST /api/eligibility/evaluate`)
 
@@ -250,3 +252,90 @@ Optional query parameter: `?scholarship_id=<id>` scopes requirement metadata to 
 
 - Where the scholarship database does not contain an authoritative full per-scheme document checklist (such as `Bank passbook` / `Fee receipt` portal mandates, `Disabled Welfare` disability percentage documents, or `Overseas` admission documents), `mandatory_requirements_known` is returned as `false`, unconfirmed slots are marked `unknown`, and missing unconfirmed documents emit non-blocking (`is_blocking: false`) advisories rather than fabricated mandatory rules.
 - Confirmed blocking issues apply only to recorded field mismatches, unreadable/missing required extracted fields, pending verifications, or explicitly documented scheme requirements.
+
+## Scholarship Rescue Assistant (`POST /api/rescue/ask` & `POST /api/rescue/generate-letter`)
+
+Provides grounded, bilingual (`English` and `Telugu`) explanations of scholarship delays, rejections, and grievance drafting using student profiles, tracked application timelines, Phase 6/7 document health findings, Phase 5 eligibility checks, and a curated rejection/delay knowledge base. Reuses shared `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GEMINI_TIMEOUT_SECONDS` configuration and masks Aadhaar/bank account digits before sending prompts or returning output.
+
+### Supported Knowledge Base Scenarios
+
+1. `income_certificate_mismatch` — Income certificate discrepancy or ceiling exceedance (`WhoareEligible.do`)
+2. `caste_category_mismatch` — Caste/community mismatch (`WhoareEligible.do`)
+3. `invalid_bank_details` — Invalid IFSC format or unreadable/mismatched passbook details
+4. `name_mismatch` — Student name differences across Aadhaar, SSC Memo, or certificates (`WhoareEligible.do`)
+5. `missing_documents` — Missing or illegible supporting uploads
+6. `institution_verification_pending` — Pending college/institute forwarding (`epassonlinelinks.do`)
+7. `department_verification_pending` — Pending Telangana Welfare Department scrutiny (`epassonlinelinks.do`)
+8. `attendance_related_rejection` — Minimum 75% quarterly attendance requirement (`WhoareEligible.do`)
+9. `eligibility_related_rejection` — Failed income, course, quota, or mode rules (`WhoareEligible.do` / `CoursesOffered.do`)
+10. `application_rejected` — Application marked `Rejected`; distinguishes verified causes (`reason_verified=true`) from unrecorded causes requiring portal confirmation (`reason_verified=false`)
+
+### Supported Letter Types (`POST /api/rescue/generate-letter`)
+
+- `institute_verification_follow_up`
+- `department_verification_follow_up`
+- `missing_document_clarification`
+- `incorrect_application_details_correction`
+- `rejection_clarification_request`
+
+### Request & Response Examples
+
+`POST /api/rescue/ask` request:
+
+```json
+{
+  "student_id": 1,
+  "application_id": 1,
+  "question": "Why is my scholarship delayed or rejected?",
+  "preferred_language": "English"
+}
+```
+
+`POST /api/rescue/ask` response (truncated summary fields):
+
+```json
+{
+  "student_id": 1,
+  "application_id": 1,
+  "application_reference": "TS-BC-2026-001",
+  "application_status": "Rejected",
+  "scholarship_name": "Telangana ePASS Post-Matric Scholarship (BC)",
+  "preferred_language": "English",
+  "detected_scenarios": ["invalid_bank_details", "application_rejected"],
+  "reason_verified": true,
+  "explanation": "Your application TS-BC-2026-001 shows an invalid Bank IFSC format (INVALID123).",
+  "likely_reason": "Invalid 11-character IFSC code on uploaded Bank Passbook.",
+  "recommended_next_steps": [
+    "Verify your 11-character IFSC code on the passbook.",
+    "Upload a clearer passbook page and re-verify."
+  ],
+  "supporting_evidence": [
+    "Application 'TS-BC-2026-001' for 'Telangana ePASS Post-Matric Scholarship (BC)' has status 'Rejected'.",
+    "Document Health [high]: Invalid IFSC format 'INVALID123'; expected 11 characters (4 letters, '0', 6 alphanumeric)."
+  ],
+  "possible_explanations": [],
+  "uncertainty_disclaimer": "Confirm final resubmission rules on the official Telangana ePASS portal.",
+  "source_references": ["https://telanganaepass.cgg.gov.in/epassonlinelinks.do"],
+  "ai_used": true,
+  "generation_mode": "gemini_grounded",
+  "fallback_reason": null
+}
+```
+
+`POST /api/rescue/generate-letter` request:
+
+```json
+{
+  "student_id": 1,
+  "application_id": 1,
+  "letter_type": "rejection_clarification_request",
+  "preferred_language": "Telugu",
+  "additional_context": "Updated passbook copy is ready for verification."
+}
+```
+
+### Rescue Assistant Limitations
+
+- **Graceful fallback:** If `GEMINI_API_KEY` is missing or Gemini returns malformed JSON / times out / rate-limits, endpoints return deterministic grounded English or Telugu responses (`ai_used=false`, `generation_mode="deterministic_fallback"`, `fallback_reason` populated).
+- **No fabricated contact details or guarantees:** Officer names, phone numbers, email IDs, office street addresses, internal department SLAs, and approval guarantees are never fabricated (`placeholders_notice` indicates generic recipient addressing).
+- **Evidence-only rejection claims:** The assistant never labels an application as rejected unless its tracked `status` is `Rejected`, and marks unrecorded officer rejection grounds as `reason_verified=false` under `possible_explanations`.

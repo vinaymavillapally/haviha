@@ -39,6 +39,12 @@ from app.schemas.health_report import (
     HealthIssue,
     HealthScoreBreakdown,
 )
+from app.schemas.rescue import (
+    RescueAskRequest,
+    RescueAskResponse,
+    RescueLetterRequest,
+    RescueLetterResponse,
+)
 from app.schemas.scholarship import (
     ScholarshipCreate,
     ScholarshipCriterionRead,
@@ -83,6 +89,10 @@ __all__ = [
     "HealthIssue",
     "HealthResponse",
     "HealthScoreBreakdown",
+    "RescueAskRequest",
+    "RescueAskResponse",
+    "RescueLetterRequest",
+    "RescueLetterResponse",
     "SchemeEligibilityResult",
     "ScholarshipCreate",
     "ScholarshipCriterionRead",
