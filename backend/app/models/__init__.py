@@ -8,7 +8,7 @@ from app.models.enums import (
     DocumentType,
     DocumentVerificationStatus,
 )
-from app.models.scholarship import Scholarship
+from app.models.scholarship import Scholarship, ScholarshipEligibilityCriterion
 from app.models.student import StudentProfile
 
 __all__ = [
@@ -20,5 +20,6 @@ __all__ = [
     "DocumentType",
     "DocumentVerificationStatus",
     "Scholarship",
+    "ScholarshipEligibilityCriterion",
     "StudentProfile",
 ]

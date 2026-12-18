@@ -13,6 +13,7 @@ from app.schemas.document import DocumentCreate, DocumentRead, DocumentUpdate
 from app.schemas.health import HealthResponse
 from app.schemas.scholarship import (
     ScholarshipCreate,
+    ScholarshipCriterionRead,
     ScholarshipListResponse,
     ScholarshipRead,
     ScholarshipUpdate,
@@ -36,6 +37,7 @@ __all__ = [
     "DocumentUpdate",
     "HealthResponse",
     "ScholarshipCreate",
+    "ScholarshipCriterionRead",
     "ScholarshipListResponse",
     "ScholarshipRead",
     "ScholarshipUpdate",

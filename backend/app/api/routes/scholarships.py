@@ -1,4 +1,4 @@
-"""API routes for querying scholarship catalog records."""
+"""API routes for querying scholarship catalog records and verified criteria."""
 
 from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
@@ -18,7 +18,9 @@ router = APIRouter(prefix="/scholarships", tags=["scholarships"])
 def list_scholarships_endpoint(
     state: str | None = Query(default=None, min_length=1, max_length=80),
     category: str | None = Query(default=None, min_length=1, max_length=64),
-    course: str | None = Query(default=None, min_length=1, max_length=120),
+    course: str | None = Query(default=None, min_length=1, max_length=160),
+    academic_year: str | None = Query(default=None, min_length=1, max_length=32),
+    application_status: str | None = Query(default=None, min_length=1, max_length=32),
     is_active: bool | None = Query(default=None),
     search: str | None = Query(default=None, min_length=1, max_length=120),
     limit: int = Query(default=20, ge=1, le=100),
@@ -31,6 +33,8 @@ def list_scholarships_endpoint(
         state=state,
         category=category,
         course=course,
+        academic_year=academic_year,
+        application_status=application_status,
         is_active=is_active,
         search=search,
         limit=limit,
@@ -47,7 +51,7 @@ def list_scholarships_endpoint(
 @router.get(
     "/{scholarship_id}",
     response_model=ScholarshipRead,
-    summary="Get a scholarship by ID",
+    summary="Get a scholarship with eligibility criteria and source provenance",
 )
 def get_scholarship_endpoint(
     scholarship_id: int = Path(gt=0),

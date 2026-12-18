@@ -26,6 +26,7 @@ from app.models import (  # noqa: E402
     ApplicationEvent,
     Document,
     Scholarship,
+    ScholarshipEligibilityCriterion,
     StudentProfile,
 )
 
@@ -35,6 +36,7 @@ def _clear_all_tables() -> None:
         session.execute(delete(ApplicationEvent))
         session.execute(delete(Application))
         session.execute(delete(Document))
+        session.execute(delete(ScholarshipEligibilityCriterion))
         session.execute(delete(Scholarship))
         session.execute(delete(StudentProfile))
         session.commit()

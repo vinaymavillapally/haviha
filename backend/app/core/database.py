@@ -54,8 +54,10 @@ def init_db() -> None:
 
     # Import ORM models package so Base.metadata knows about registered tables.
     import app.models  # noqa: F401
+    from app.core.migrations import apply_migrations
 
     Base.metadata.create_all(bind=engine)
+    apply_migrations(engine)
     check_database_connection()
 
 
