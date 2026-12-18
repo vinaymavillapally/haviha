@@ -91,9 +91,9 @@ cd backend
 - `GET /api/scholarships` — List scholarships with criteria & provenance (`limit`, `offset`, `state`, `category`, `course`, `academic_year`, `application_status`, `is_active`, `search`)
 - `GET /api/scholarships/{scholarship_id}` — Fetch scholarship details, eligibility criteria variants, and source provenance
 - `POST /api/applications` — Create a tracked application and initial `ApplicationEvent`
-- `GET /api/applications` — List tracked applications (`limit`, `offset`, `student_id`, `scholarship_id`, `status`)
-- `GET /api/applications/{application_id}` — Fetch application details with ordered status `events`
-- `PATCH /api/applications/{application_id}/status` — Transition application status and record an `ApplicationEvent` in the same transaction
+- `GET /api/applications` — List tracked applications with `scholarship` summary, `latest_update`, and `progress` (`limit`, `offset`, `student_id`, `scholarship_id`, `status`)
+- `GET /api/applications/{application_id}` — Fetch application details, scholarship summary, tracker `progress`, and ordered status `events` (optional `?student_id=` ownership check)
+- `PATCH /api/applications/{application_id}/status` — Validate allowed lifecycle transitions, update application status, and record an `ApplicationEvent` in one transaction (optional `?student_id=` ownership check)
 - `POST /api/eligibility/evaluate` — Deterministically evaluate a student profile against all verified database scholarships and recommend eligible/review alternatives
 - `POST /api/documents/upload` — Upload a scholarship document (`multipart/form-data`), extract fields via Gemini Vision, and run deterministic consistency checks
 - `GET /api/documents/{document_id}` — Fetch stored document metadata, extracted fields, and validation findings (never exposes private storage paths)
@@ -339,3 +339,19 @@ Provides grounded, bilingual (`English` and `Telugu`) explanations of scholarshi
 - **Graceful fallback:** If `GEMINI_API_KEY` is missing or Gemini returns malformed JSON / times out / rate-limits, endpoints return deterministic grounded English or Telugu responses (`ai_used=false`, `generation_mode="deterministic_fallback"`, `fallback_reason` populated).
 - **No fabricated contact details or guarantees:** Officer names, phone numbers, email IDs, office street addresses, internal department SLAs, and approval guarantees are never fabricated (`placeholders_notice` indicates generic recipient addressing).
 - **Evidence-only rejection claims:** The assistant never labels an application as rejected unless its tracked `status` is `Rejected`, and marks unrecorded officer rejection grounds as `reason_verified=false` under `possible_explanations`.
+
+## Application Tracker (`/api/applications`)
+
+Tracks internal HAVIHA application lifecycle stages alongside scholarship metadata and honest elapsed-time reporting.
+
+### Tracker Progress & Allowed Stage Transitions
+
+- **Pipeline stages:** `Submitted` → `Institute verification` → `Department verification` → `Approved` → `Disbursed` (with terminal branch `Rejected`).
+- **Validated transitions (`PATCH /api/applications/{application_id}/status`):**
+  - `Submitted` → `Institute verification`, `Department verification`, `Approved`, or `Rejected`
+  - `Institute verification` → `Department verification`, `Approved`, or `Rejected`
+  - `Department verification` → `Approved` or `Rejected`
+  - `Approved` → `Disbursed` or `Rejected`
+  - `Disbursed` and `Rejected` are terminal (`400 Bad Request` on further changes; no duplicate or backward transitions; failed updates roll back without creating `ApplicationEvent` rows).
+- **Progress & delay indicators:** Returns `current_stage`, `completed_stages`, `remaining_stages`, `last_updated_at`, `elapsed_days_since_submission`, and `elapsed_days_in_current_stage`. Because official Telangana ePASS stage turnaround SLAs are not published in HAVIHA, `is_sla_available` is `false` and `is_delayed` remains `null` rather than labelling an application arbitrarily overdue.
+- **Ownership & privacy:** Passing `?student_id=` on `GET /api/applications/{application_id}` or `PATCH /api/applications/{application_id}/status` enforces student ownership (`404` on mismatch). Tracker responses include scholarship summaries only and never expose Aadhaar numbers, bank accounts, or other students' PII. Status changes reflect HAVIHA's internal tracker only and do not sync directly with the Telangana ePASS portal.

@@ -1,4 +1,8 @@
-"""Transactional database operations for applications and status events."""
+"""Transactional database operations and tracker progress for scholarship applications."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -9,7 +13,186 @@ from app.models.application import Application, ApplicationEvent
 from app.models.enums import ApplicationStatus
 from app.models.scholarship import Scholarship
 from app.models.student import StudentProfile
-from app.schemas.application import ApplicationCreate, ApplicationStatusUpdate
+from app.schemas.application import (
+    ApplicationCreate,
+    ApplicationDelayIndicator,
+    ApplicationDetailRead,
+    ApplicationEventRead,
+    ApplicationProgressSummary,
+    ApplicationRead,
+    ApplicationScholarshipSummary,
+    ApplicationStatusUpdate,
+)
+
+PIPELINE_STAGES: tuple[ApplicationStatus, ...] = (
+    ApplicationStatus.SUBMITTED,
+    ApplicationStatus.INSTITUTE_VERIFICATION,
+    ApplicationStatus.DEPARTMENT_VERIFICATION,
+    ApplicationStatus.APPROVED,
+    ApplicationStatus.DISBURSED,
+)
+
+# Valid forward lifecycle transitions for HAVIHA internal application tracking.
+ALLOWED_STATUS_TRANSITIONS: dict[ApplicationStatus, frozenset[ApplicationStatus]] = {
+    ApplicationStatus.SUBMITTED: frozenset(
+        {
+            ApplicationStatus.INSTITUTE_VERIFICATION,
+            ApplicationStatus.DEPARTMENT_VERIFICATION,
+            ApplicationStatus.APPROVED,
+            ApplicationStatus.REJECTED,
+        }
+    ),
+    ApplicationStatus.INSTITUTE_VERIFICATION: frozenset(
+        {
+            ApplicationStatus.DEPARTMENT_VERIFICATION,
+            ApplicationStatus.APPROVED,
+            ApplicationStatus.REJECTED,
+        }
+    ),
+    ApplicationStatus.DEPARTMENT_VERIFICATION: frozenset(
+        {
+            ApplicationStatus.APPROVED,
+            ApplicationStatus.REJECTED,
+        }
+    ),
+    ApplicationStatus.APPROVED: frozenset(
+        {
+            ApplicationStatus.DISBURSED,
+            ApplicationStatus.REJECTED,
+        }
+    ),
+    ApplicationStatus.DISBURSED: frozenset(),
+    ApplicationStatus.REJECTED: frozenset(),
+}
+
+_TRACKING_SCOPE_NOTE = (
+    "Internal HAVIHA tracker record only; status changes do not reflect or submit live "
+    "updates on the official Telangana ePASS portal."
+)
+
+
+def _ensure_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def build_application_progress(
+    application: Application,
+    *,
+    now: datetime | None = None,
+) -> ApplicationProgressSummary:
+    """Compute stage progress and non-arbitrary elapsed time from stored timestamps."""
+    ref_now = _ensure_utc(now or datetime.now(timezone.utc))
+    current = application.status
+
+    latest_event_dt = (
+        application.events[-1].created_at if application.events else application.updated_at
+    )
+    last_updated = _ensure_utc(latest_event_dt or application.updated_at)
+    submitted_utc = _ensure_utc(application.submitted_at)
+
+    elapsed_submission = max(0, (ref_now - submitted_utc).days)
+    elapsed_stage = max(0, (ref_now - last_updated).days)
+
+    if current == ApplicationStatus.REJECTED:
+        reached = {
+            st
+            for ev in application.events
+            for st in (ev.previous_status, ev.new_status)
+            if st in PIPELINE_STAGES
+        }
+        completed = [stage for stage in PIPELINE_STAGES if stage in reached]
+        remaining: list[ApplicationStatus] = []
+        is_terminal = True
+        delay = ApplicationDelayIndicator(
+            status="rejected",
+            is_sla_available=False,
+            is_delayed=None,
+            elapsed_days_since_submission=elapsed_submission,
+            elapsed_days_in_current_stage=elapsed_stage,
+            message=(
+                f"Application marked Rejected in HAVIHA ({elapsed_stage} day(s) since status update; "
+                f"{elapsed_submission} day(s) since submission)."
+            ),
+        )
+    elif current == ApplicationStatus.DISBURSED:
+        completed = list(PIPELINE_STAGES)
+        remaining = []
+        is_terminal = True
+        delay = ApplicationDelayIndicator(
+            status="completed",
+            is_sla_available=False,
+            is_delayed=False,
+            elapsed_days_since_submission=elapsed_submission,
+            elapsed_days_in_current_stage=elapsed_stage,
+            message=(
+                f"Application marked Disbursed in HAVIHA ({elapsed_submission} day(s) after submission)."
+            ),
+        )
+    else:
+        idx = PIPELINE_STAGES.index(current)
+        completed = list(PIPELINE_STAGES[:idx])
+        remaining = list(PIPELINE_STAGES[idx + 1 :])
+        is_terminal = False
+        if current == ApplicationStatus.APPROVED:
+            delay_status = "approved"
+            msg = (
+                f"In 'Approved' stage for {elapsed_stage} day(s) ({elapsed_submission} day(s) since "
+                f"submission), awaiting disbursement. Official disbursement SLA is not stored in HAVIHA."
+            )
+        else:
+            delay_status = "sla_unavailable"
+            msg = (
+                f"In '{current.value}' for {elapsed_stage} day(s) ({elapsed_submission} day(s) since "
+                f"submission). Official Telangana ePASS processing SLAs are not stored in HAVIHA, "
+                f"so overdue status cannot be asserted."
+            )
+        delay = ApplicationDelayIndicator(
+            status=delay_status,
+            is_sla_available=False,
+            is_delayed=None,
+            elapsed_days_since_submission=elapsed_submission,
+            elapsed_days_in_current_stage=elapsed_stage,
+            message=msg,
+        )
+
+    return ApplicationProgressSummary(
+        current_stage=current,
+        completed_stages=completed,
+        remaining_stages=remaining,
+        pipeline_stages=list(PIPELINE_STAGES),
+        is_terminal=is_terminal,
+        last_updated_at=last_updated,
+        delay_indicator=delay,
+        tracking_scope_note=_TRACKING_SCOPE_NOTE,
+    )
+
+
+def serialize_application_read(application: Application) -> ApplicationRead:
+    """Serialize an Application ORM instance into ApplicationRead with scholarship & progress."""
+    progress = build_application_progress(application)
+    return ApplicationRead(
+        id=application.id,
+        student_id=application.student_id,
+        scholarship_id=application.scholarship_id,
+        application_reference=application.application_reference,
+        status=application.status,
+        submitted_at=application.submitted_at,
+        updated_at=application.updated_at,
+        latest_update=progress.last_updated_at,
+        scholarship=ApplicationScholarshipSummary.model_validate(application.scholarship),
+        progress=progress,
+    )
+
+
+def serialize_application_detail(application: Application) -> ApplicationDetailRead:
+    """Serialize an Application ORM instance with full chronological events."""
+    base = serialize_application_read(application)
+    return ApplicationDetailRead(
+        **base.model_dump(),
+        events=[ApplicationEventRead.model_validate(ev) for ev in application.events],
+    )
 
 
 def create_application(db: Session, payload: ApplicationCreate) -> Application:
@@ -118,6 +301,10 @@ def list_applications(
 
     items_stmt = (
         select(Application)
+        .options(
+            selectinload(Application.scholarship),
+            selectinload(Application.events),
+        )
         .where(*filters)
         .order_by(Application.submitted_at.desc(), Application.id.desc())
         .offset(offset)
@@ -127,11 +314,19 @@ def list_applications(
     return items, total
 
 
-def get_application(db: Session, application_id: int) -> Application:
-    """Fetch an application with its ordered status events or raise 404."""
+def get_application(
+    db: Session,
+    application_id: int,
+    *,
+    student_id: int | None = None,
+) -> Application:
+    """Fetch an application with scholarship and events, verifying optional student ownership."""
     stmt = (
         select(Application)
-        .options(selectinload(Application.events))
+        .options(
+            selectinload(Application.scholarship),
+            selectinload(Application.events),
+        )
         .where(Application.id == application_id)
     )
     application = db.scalar(stmt)
@@ -140,6 +335,11 @@ def get_application(db: Session, application_id: int) -> Application:
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Application {application_id} not found.",
         )
+    if student_id is not None and application.student_id != student_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Application {application_id} not found for student {student_id}.",
+        )
     return application
 
 
@@ -147,13 +347,20 @@ def update_application_status(
     db: Session,
     application_id: int,
     payload: ApplicationStatusUpdate,
+    *,
+    student_id: int | None = None,
 ) -> Application:
-    """Update an application's stage and create an ApplicationEvent atomically."""
+    """Validate transition, update stage, and create ApplicationEvent atomically."""
     application = db.get(Application, application_id)
     if application is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Application {application_id} not found.",
+        )
+    if student_id is not None and application.student_id != student_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Application {application_id} not found for student {student_id}.",
         )
 
     previous_status = application.status
@@ -163,6 +370,22 @@ def update_application_status(
             detail=f"Application is already in '{previous_status.value}' status.",
         )
 
+    allowed_next = ALLOWED_STATUS_TRANSITIONS.get(previous_status, frozenset())
+    if payload.status not in allowed_next:
+        allowed_labels = ", ".join(s.value for s in sorted(allowed_next, key=lambda x: x.value))
+        hint = (
+            f" Allowed next stages: {allowed_labels}."
+            if allowed_labels
+            else " This stage is terminal and cannot transition further."
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Invalid status transition from '{previous_status.value}' to "
+                f"'{payload.status.value}'.{hint}"
+            ),
+        )
+
     description = (
         payload.description
         or f"Status changed from '{previous_status.value}' to '{payload.status.value}'."
@@ -170,6 +393,7 @@ def update_application_status(
 
     try:
         application.status = payload.status
+        application.updated_at = datetime.now(timezone.utc)
         event = ApplicationEvent(
             application_id=application.id,
             previous_status=previous_status,

@@ -9,13 +9,14 @@ from app.schemas.application import (
     ApplicationCreate,
     ApplicationDetailRead,
     ApplicationListResponse,
-    ApplicationRead,
     ApplicationStatusUpdate,
 )
 from app.services.application_service import (
     create_application,
     get_application,
     list_applications,
+    serialize_application_detail,
+    serialize_application_read,
     update_application_status,
 )
 
@@ -34,13 +35,13 @@ def create_application_endpoint(
 ) -> ApplicationDetailRead:
     """Create an application and record its initial timeline event."""
     application = create_application(db, payload)
-    return ApplicationDetailRead.model_validate(application)
+    return serialize_application_detail(application)
 
 
 @router.get(
     "",
     response_model=ApplicationListResponse,
-    summary="List scholarship applications",
+    summary="List tracked scholarship applications with scholarship details and progress",
 )
 def list_applications_endpoint(
     student_id: int | None = Query(default=None, gt=0),
@@ -50,7 +51,7 @@ def list_applications_endpoint(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> ApplicationListResponse:
-    """Return paginated applications with optional student, scholarship, or stage filters."""
+    """Return paginated applications filtered by student, scholarship, or stage."""
     items, total = list_applications(
         db,
         student_id=student_id,
@@ -60,7 +61,7 @@ def list_applications_endpoint(
         offset=offset,
     )
     return ApplicationListResponse(
-        items=[ApplicationRead.model_validate(item) for item in items],
+        items=[serialize_application_read(item) for item in items],
         total=total,
         limit=limit,
         offset=offset,
@@ -70,27 +71,42 @@ def list_applications_endpoint(
 @router.get(
     "/{application_id}",
     response_model=ApplicationDetailRead,
-    summary="Get an application and its event timeline",
+    summary="Get application details, tracker progress, and chronological event history",
 )
 def get_application_endpoint(
     application_id: int = Path(gt=0),
+    student_id: int | None = Query(
+        default=None,
+        gt=0,
+        description="Optional student ID to enforce ownership verification.",
+    ),
     db: Session = Depends(get_db),
 ) -> ApplicationDetailRead:
-    """Retrieve a tracked application along with its chronological events."""
-    application = get_application(db, application_id)
-    return ApplicationDetailRead.model_validate(application)
+    """Retrieve a tracked application with scholarship summary, progress, and events."""
+    application = get_application(db, application_id, student_id=student_id)
+    return serialize_application_detail(application)
 
 
 @router.patch(
     "/{application_id}/status",
     response_model=ApplicationDetailRead,
-    summary="Transition application status and log an ApplicationEvent",
+    summary="Validate stage transition, update application status, and log an ApplicationEvent",
 )
 def update_application_status_endpoint(
     payload: ApplicationStatusUpdate,
     application_id: int = Path(gt=0),
+    student_id: int | None = Query(
+        default=None,
+        gt=0,
+        description="Optional student ID to enforce ownership verification.",
+    ),
     db: Session = Depends(get_db),
 ) -> ApplicationDetailRead:
     """Update an application status and persist an ApplicationEvent in one transaction."""
-    application = update_application_status(db, application_id, payload)
-    return ApplicationDetailRead.model_validate(application)
+    application = update_application_status(
+        db,
+        application_id,
+        payload,
+        student_id=student_id,
+    )
+    return serialize_application_detail(application)

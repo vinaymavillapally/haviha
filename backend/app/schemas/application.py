@@ -1,6 +1,7 @@
-"""Pydantic v2 schemas for scholarship applications, status updates, and event history."""
+"""Pydantic v2 schemas for scholarship applications, status updates, and tracker views."""
 
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -18,6 +19,58 @@ class ApplicationEventRead(BaseModel):
     new_status: ApplicationStatus
     description: str
     created_at: datetime
+
+
+class ApplicationScholarshipSummary(BaseModel):
+    """Non-sensitive scholarship context attached to tracked applications."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    provider: str
+    category: str
+    academic_year: str | None = None
+    application_deadline: date | None = None
+    application_status: str
+    official_url: str | None = None
+    verification_status: str
+
+
+DelayIndicatorStatus = Literal[
+    "sla_unavailable",
+    "completed",
+    "approved",
+    "rejected",
+]
+
+
+class ApplicationDelayIndicator(BaseModel):
+    """Honest elapsed-time tracker without fabricated portal SLAs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: DelayIndicatorStatus
+    is_sla_available: bool = False
+    is_delayed: bool | None = None
+    elapsed_days_since_submission: int = Field(ge=0)
+    elapsed_days_in_current_stage: int = Field(ge=0)
+    message: str
+
+
+class ApplicationProgressSummary(BaseModel):
+    """Structured stage progress and timestamp metadata for the Tracker UI."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_stage: ApplicationStatus
+    completed_stages: list[ApplicationStatus]
+    remaining_stages: list[ApplicationStatus]
+    pipeline_stages: list[ApplicationStatus]
+    is_terminal: bool
+    last_updated_at: datetime
+    delay_indicator: ApplicationDelayIndicator
+    tracking_scope_note: str
 
 
 class ApplicationCreate(BaseModel):
@@ -62,7 +115,7 @@ class ApplicationStatusUpdate(BaseModel):
 
 
 class ApplicationRead(BaseModel):
-    """Summary API response schema for an application."""
+    """Summary API response schema for a tracked application."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -73,6 +126,9 @@ class ApplicationRead(BaseModel):
     status: ApplicationStatus
     submitted_at: datetime
     updated_at: datetime
+    latest_update: datetime
+    scholarship: ApplicationScholarshipSummary
+    progress: ApplicationProgressSummary
 
 
 class ApplicationDetailRead(ApplicationRead):

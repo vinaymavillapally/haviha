@@ -2,10 +2,13 @@
 
 from app.schemas.application import (
     ApplicationCreate,
+    ApplicationDelayIndicator,
     ApplicationDetailRead,
     ApplicationEventRead,
     ApplicationListResponse,
+    ApplicationProgressSummary,
     ApplicationRead,
+    ApplicationScholarshipSummary,
     ApplicationStatusUpdate,
     ApplicationUpdate,
 )
@@ -61,11 +64,14 @@ from app.schemas.student import (
 __all__ = [
     "AadhaarExtraction",
     "ApplicationCreate",
+    "ApplicationDelayIndicator",
     "ApplicationDetailRead",
     "ApplicationEventRead",
     "ApplicationHealthReportResponse",
     "ApplicationListResponse",
+    "ApplicationProgressSummary",
     "ApplicationRead",
+    "ApplicationScholarshipSummary",
     "ApplicationStatusUpdate",
     "ApplicationUpdate",
     "BankPassbookExtraction",
