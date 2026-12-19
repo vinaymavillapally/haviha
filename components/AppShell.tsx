@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { m, useReducedMotion } from "motion/react";
+import { useStudentSession } from "@/components/providers/StudentSessionProvider";
 import { PageEntrance } from "@/components/ui/MotionPrimitives";
 import {
   DocumentsNavIcon,
@@ -50,6 +51,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isOverview = pathname === "/";
   const prefersReduced = useReducedMotion();
+  const { student, initializing, sessionError, retrySession } =
+    useStudentSession();
+
+  const studentInitial = student?.full_name?.trim()?.[0]?.toUpperCase() ?? "H";
+  const badgeLabel = initializing
+    ? "Connecting profile..."
+    : sessionError
+      ? "Backend offline"
+      : student
+        ? `${student.category} · ${student.district} (Synthetic Demo)`
+        : "Synthetic Demo · Telangana";
 
   return (
     <div className="min-h-screen flex flex-col text-[#111111] relative overflow-x-clip">
@@ -82,14 +94,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 : "bg-white border border-[#ECEEEC] text-[#6B716E] shadow-[0_1px_2px_rgba(17,17,17,0.04)]"
             }`}
           >
-            <span className="h-2 w-2 rounded-full bg-[#5EEA8F]" />
-            Synthetic Demo · Telangana
+            <span
+              className={`h-2 w-2 rounded-full ${
+                sessionError ? "bg-[#D64545]" : "bg-[#5EEA8F]"
+              }`}
+            />
+            {badgeLabel}
           </span>
           <span
-            aria-label="Ananya demonstration profile"
+            title={
+              student
+                ? `${student.full_name} (ID #${student.id})`
+                : "HAVIHA student profile"
+            }
+            aria-label={
+              student
+                ? `${student.full_name} profile`
+                : "HAVIHA demonstration profile"
+            }
             className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-[#0A0A0A] text-white text-[14px]/[20px] font-medium"
           >
-            A
+            {studentInitial}
           </span>
         </div>
       </header>
@@ -153,6 +178,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <main className="relative z-10 flex-1 sm:ml-[88px] pb-[88px] sm:pb-10">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-2">
+          {sessionError ? (
+            <div
+              role="alert"
+              className="mb-4 rounded-[16px] border border-[#FDE4E4] bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_2px_rgba(17,17,17,0.04)]"
+            >
+              <p className="text-[13px]/[18px] text-[#B02A2A]">
+                {sessionError}
+              </p>
+              <button
+                type="button"
+                onClick={() => void retrySession()}
+                className="h-8 rounded-full bg-[#0A0A0A] px-4 text-[12px]/[16px] font-medium text-white hover:bg-[#262626] cursor-pointer"
+              >
+                Retry Connection
+              </button>
+            </div>
+          ) : null}
           <PageEntrance routeKey={pathname}>{children}</PageEntrance>
         </div>
       </main>

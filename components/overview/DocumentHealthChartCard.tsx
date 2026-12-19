@@ -1,17 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { m, useReducedMotion } from "motion/react";
 import { ArrowUpRightIcon } from "@/components/Icons";
+import { useStudentSession } from "@/components/providers/StudentSessionProvider";
 import { ButtonLink } from "@/components/ui/Button";
 import { HAVIHA_EASE } from "@/components/ui/MotionPrimitives";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatusBadge, type SemanticStatus } from "@/components/ui/StatusPill";
-import { DEMO_READINESS } from "@/lib/demo-data";
-import type { CoreDocumentId } from "@/lib/types";
+import type {
+  BackendDocumentStatus,
+  BackendDocumentType,
+  DocumentSlotHealth,
+} from "@/lib/api/types";
 
 interface DocChartCluster {
-  id: CoreDocumentId;
+  id: string;
+  docType: BackendDocumentType;
   shortLabel: string;
   title: string;
   heights: number[];
@@ -23,85 +28,138 @@ interface DocChartCluster {
   isIssue: boolean;
 }
 
-const DOC_CLUSTERS: DocChartCluster[] = [
-  {
-    id: "aadhaar",
-    shortLabel: "Aadhaar",
-    title: "Aadhaar Card",
-    heights: [42, 54, 48, 62, 58, 46, 52],
-    trendY: 54,
-    tooltipValue: "Mismatch",
-    status: "warning",
-    badgeLabel: "Mismatch",
-    caption: "Name differs from SSC Memo",
-    isIssue: true,
-  },
-  {
-    id: "ssc_memo",
-    shortLabel: "SSC",
-    title: "SSC Marks Memo",
-    heights: [64, 78, 72, 86, 94, 82, 76],
-    trendY: 82,
-    tooltipValue: "100%",
-    status: "success",
-    badgeLabel: "Verified",
-    caption: "Baseline identity record",
-    isIssue: false,
-  },
-  {
+const DOC_META: Record<
+  BackendDocumentType,
+  { id: string; shortLabel: string; title: string }
+> = {
+  Aadhaar: { id: "aadhaar", shortLabel: "Aadhaar", title: "Aadhaar Card" },
+  "Income certificate": {
     id: "income_certificate",
     shortLabel: "Income",
     title: "Income Certificate",
-    heights: [60, 72, 80, 76, 88, 74, 68],
-    trendY: 78,
-    tooltipValue: "100%",
-    status: "success",
-    badgeLabel: "Verified",
-    caption: "Reference fields detected",
-    isIssue: false,
   },
-  {
+  "Caste certificate": {
     id: "caste_certificate",
     shortLabel: "Caste",
     title: "Caste Certificate",
-    heights: [58, 68, 74, 82, 86, 78, 70],
-    trendY: 76,
-    tooltipValue: "100%",
-    status: "success",
-    badgeLabel: "Verified",
-    caption: "Category & parent fields match",
-    isIssue: false,
   },
-  {
+  "SSC memo": { id: "ssc_memo", shortLabel: "SSC", title: "SSC Marks Memo" },
+  "Bank passbook": {
     id: "bank_passbook",
     shortLabel: "Bank",
     title: "Bank Passbook",
-    heights: [62, 74, 82, 76, 90, 80, 72],
-    trendY: 80,
-    tooltipValue: "100%",
-    status: "success",
-    badgeLabel: "Verified",
-    caption: "IFSC & account holder present",
-    isIssue: false,
   },
-  {
+  "Fee receipt": {
     id: "fee_receipt",
     shortLabel: "Fee",
     title: "College Fee Receipt",
-    heights: [24, 30, 26, 34, 28, 22, 26],
-    trendY: 28,
-    tooltipValue: "Missing",
-    status: "warning",
-    badgeLabel: "Missing",
-    caption: "Fee receipt not uploaded",
-    isIssue: true,
   },
-];
+};
 
 const VIEW_OPTIONS = [
   { id: "all", label: "All Docs" },
   { id: "blockers", label: "Needs Action" },
 ] as const;
+
+function buildClusterFromSlot(slot: DocumentSlotHealth): DocChartCluster {
+  const meta = DOC_META[slot.document_type];
+  const st: BackendDocumentStatus = slot.verification_status;
+
+  if (!slot.uploaded) {
+    if (slot.requirement_status === "not_applicable") {
+      return {
+        ...meta,
+        docType: slot.document_type,
+        heights: [42, 48, 44, 50, 46, 42, 44],
+        trendY: 46,
+        tooltipValue: "N/A",
+        status: "neutral",
+        badgeLabel: "Not Required",
+        caption: "Not applicable for student category",
+        isIssue: false,
+      };
+    }
+    return {
+      ...meta,
+      docType: slot.document_type,
+      heights: [22, 28, 24, 30, 26, 20, 24],
+      trendY: 25,
+      tooltipValue: "Missing",
+      status: "warning",
+      badgeLabel: "Missing",
+      caption: slot.summary ?? "Document not uploaded yet",
+      isIssue: true,
+    };
+  }
+
+  if (st === "Verified") {
+    return {
+      ...meta,
+      docType: slot.document_type,
+      heights: [64, 78, 74, 88, 94, 84, 76],
+      trendY: 84,
+      tooltipValue: "100%",
+      status: "success",
+      badgeLabel: "Verified",
+      caption: slot.summary ?? "Required fields consistent",
+      isIssue: false,
+    };
+  }
+
+  if (st === "Mismatch") {
+    return {
+      ...meta,
+      docType: slot.document_type,
+      heights: [32, 42, 36, 48, 44, 34, 38],
+      trendY: 38,
+      tooltipValue: "Mismatch",
+      status: "danger",
+      badgeLabel: "Mismatch",
+      caption: slot.summary ?? "Field inconsistency detected",
+      isIssue: true,
+    };
+  }
+
+  if (st === "Pending") {
+    return {
+      ...meta,
+      docType: slot.document_type,
+      heights: [48, 56, 52, 62, 58, 50, 54],
+      trendY: 55,
+      tooltipValue: "Pending",
+      status: "info",
+      badgeLabel: "Pending",
+      caption: slot.summary ?? "Awaiting automated verification",
+      isIssue: true,
+    };
+  }
+
+  if (st === "Missing information" || st === "Needs action") {
+    return {
+      ...meta,
+      docType: slot.document_type,
+      heights: [34, 44, 38, 48, 42, 36, 40],
+      trendY: 42,
+      tooltipValue: "Incomplete",
+      status: "warning",
+      badgeLabel: "Missing Info",
+      caption: slot.summary ?? "Required fields unreadable or missing",
+      isIssue: true,
+    };
+  }
+
+  return {
+    ...meta,
+    docType: slot.document_type,
+    heights: [54, 64, 60, 72, 68, 58, 62],
+    trendY: 66,
+    tooltipValue: "Review",
+    status: "warning",
+    badgeLabel: "Needs Review",
+    caption: slot.summary ?? "Manual verification check recommended",
+    isIssue: true,
+  };
+}
 
 function buildSmoothPath(points: { x: number; y: number }[]) {
   if (points.length === 0) return "";
@@ -117,14 +175,41 @@ function buildSmoothPath(points: { x: number; y: number }[]) {
 }
 
 export function DocumentHealthChartCard() {
-  const [selectedId, setSelectedId] = useState<CoreDocumentId>("aadhaar");
+  const { healthReport, dataLoading, initializing } = useStudentSession();
+  const [selectedId, setSelectedId] = useState<string>("aadhaar");
   const [filterMode, setFilterMode] = useState<"all" | "blockers">("all");
   const prefersReduced = useReducedMotion();
 
-  const visibleClusters =
-    filterMode === "blockers"
-      ? DOC_CLUSTERS.filter((c) => c.isIssue)
-      : DOC_CLUSTERS;
+  const allClusters = useMemo(() => {
+    const slots = healthReport?.document_summary.documents;
+    if (!slots || slots.length === 0) {
+      return (Object.keys(DOC_META) as BackendDocumentType[]).map((docType) =>
+        buildClusterFromSlot({
+          document_type: docType,
+          requirement_status: "unknown",
+          uploaded: false,
+          document_id: null,
+          file_name: null,
+          verification_status: "Missing",
+          summary:
+            initializing || dataLoading
+              ? "Loading document health..."
+              : "Not uploaded yet",
+          uploaded_at: null,
+          verified_at: null,
+        })
+      );
+    }
+    return slots.map(buildClusterFromSlot);
+  }, [healthReport, initializing, dataLoading]);
+
+  const visibleClusters = useMemo(() => {
+    if (filterMode === "blockers") {
+      const issues = allClusters.filter((c) => c.isIssue);
+      return issues.length > 0 ? issues : allClusters;
+    }
+    return allClusters;
+  }, [allClusters, filterMode]);
 
   const activeCluster =
     visibleClusters.find((c) => c.id === selectedId) ?? visibleClusters[0];
@@ -151,12 +236,13 @@ export function DocumentHealthChartCard() {
   }));
   const trendPath = buildSmoothPath(trendPoints);
 
+  const issueCount = allClusters.filter((c) => c.isIssue).length;
+
   return (
     <section
       aria-labelledby="doc-health-chart-heading"
       className="overview-glass-card p-4 sm:p-5 min-h-[300px] flex flex-col justify-between h-full"
     >
-      {/* Card Header (Section 2.3 & 5 Slot A) */}
       <div className="flex flex-wrap items-center justify-between gap-3 min-h-[44px] mb-2">
         <h2
           id="doc-health-chart-heading"
@@ -172,8 +258,9 @@ export function DocumentHealthChartCard() {
             value={filterMode}
             onChange={(next) => {
               setFilterMode(next);
-              if (next === "blockers" && !activeCluster.isIssue) {
-                setSelectedId("aadhaar");
+              if (next === "blockers" && issueCount > 0) {
+                const firstIssue = allClusters.find((c) => c.isIssue);
+                if (firstIssue) setSelectedId(firstIssue.id);
               }
             }}
           />
@@ -188,17 +275,16 @@ export function DocumentHealthChartCard() {
         </div>
       </div>
 
-      {/* Centered Metric (24/32 500) */}
+      {/* Centered Metric */}
       <div className="text-center mt-1 mb-2">
         <p className="text-[24px]/[32px] font-medium tracking-[-0.01em] text-[#111111] tabular-nums">
-          {DEMO_READINESS.score}
+          {healthReport ? healthReport.health_score : "—"}
           <span className="text-[#6B716E]"> / 100</span>
         </p>
       </div>
 
-      {/* Finvero Bar + Smooth Mint Line Overlay Plot (220px desktop / 200px mobile) */}
+      {/* Bar + Smooth Mint Line Overlay Plot */}
       <div className="relative mt-2 pt-16 sm:pt-14">
-        {/* Tooltip Card (Section 5 Slot A) */}
         <div
           className={`absolute top-0 inset-x-0 flex justify-center sm:block z-10 transition-all duration-200 ease-out pointer-events-none px-1 sm:px-0 ${tooltipPositionClass}`}
           style={
@@ -209,7 +295,7 @@ export function DocumentHealthChartCard() {
         >
           <div className="overview-glass-pill rounded-[14px] px-3 py-2 sm:py-2.5 max-w-full sm:whitespace-nowrap">
             <m.div
-              key={activeCluster.id}
+              key={`${activeCluster.id}-${activeCluster.badgeLabel}`}
               initial={{ opacity: 0.4, y: 2 }}
               animate={{ opacity: 1, y: 0 }}
               transition={
@@ -228,7 +314,7 @@ export function DocumentHealthChartCard() {
                   size="sm"
                 />
               </div>
-              <p className="text-[11px]/[14px] text-[#6B716E] mt-0.5">
+              <p className="text-[11px]/[14px] text-[#6B716E] mt-0.5 max-w-[260px] truncate">
                 {activeCluster.caption}
               </p>
             </m.div>
@@ -236,7 +322,6 @@ export function DocumentHealthChartCard() {
         </div>
 
         <div className="flex items-end gap-3">
-          {/* Y-Axis Labels (no gridlines) */}
           <div className="hidden sm:flex flex-col justify-between h-[200px] sm:h-[220px] text-[12px]/[16px] text-[#6B716E] tabular-nums select-none pb-6">
             <span>100%</span>
             <span>75%</span>
@@ -245,7 +330,6 @@ export function DocumentHealthChartCard() {
           </div>
 
           <div className="flex-1 relative">
-            {/* Smoothed Mint Trend Line Overlay */}
             <svg
               viewBox="0 0 600 180"
               preserveAspectRatio="none"
@@ -253,19 +337,18 @@ export function DocumentHealthChartCard() {
               className="pointer-events-none absolute inset-x-0 top-0 h-[176px] sm:h-[196px] w-full z-10"
             >
               <m.path
-                key={`trend-${filterMode}`}
+                key={`trend-${filterMode}-${visibleClusters.map((c) => c.trendY).join("-")}`}
                 d={trendPath}
                 fill="none"
                 stroke="#5EEA8F"
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 initial={{ pathLength: 0, opacity: 0.2 }}
-                whileInView={{ pathLength: 1, opacity: 1 }}
-                viewport={{ once: true, amount: 0.2 }}
+                animate={{ pathLength: 1, opacity: 1 }}
                 transition={
                   prefersReduced
                     ? { duration: 0 }
-                    : { duration: 0.8, delay: 0.1, ease: HAVIHA_EASE }
+                    : { duration: 0.65, ease: HAVIHA_EASE }
                 }
                 style={{
                   filter: "drop-shadow(0 4px 8px rgba(94, 234, 143, 0.35))",
@@ -273,7 +356,6 @@ export function DocumentHealthChartCard() {
               />
             </svg>
 
-            {/* Bar Clusters (5 bars on <640px, 7 bars on sm+ to prevent 390px overflow) */}
             <div className="flex items-end justify-between gap-1.5 sm:gap-3 h-[176px] sm:h-[196px]">
               {visibleClusters.map((cluster, clusterIdx) => {
                 const isSelected = cluster.id === activeCluster.id;
@@ -290,16 +372,15 @@ export function DocumentHealthChartCard() {
                       <m.span
                         key={`${filterMode}-${cluster.id}-${idx}`}
                         initial={{ scaleY: 0 }}
-                        whileInView={{ scaleY: 1 }}
-                        viewport={{ once: true, amount: 0.15 }}
+                        animate={{ scaleY: 1 }}
                         transition={
                           prefersReduced
                             ? { duration: 0 }
                             : {
-                                duration: 0.42,
+                                duration: 0.35,
                                 delay: Math.min(
-                                  0.24,
-                                  clusterIdx * 0.035 + idx * 0.01
+                                  0.2,
+                                  clusterIdx * 0.03 + idx * 0.008
                                 ),
                                 ease: HAVIHA_EASE,
                               }
@@ -327,7 +408,6 @@ export function DocumentHealthChartCard() {
               })}
             </div>
 
-            {/* X-Axis Labels */}
             <div className="mt-2 flex items-center justify-between gap-2">
               {visibleClusters.map((cluster) => {
                 const isSelected = cluster.id === activeCluster.id;
