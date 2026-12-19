@@ -20,6 +20,7 @@ os.environ["UPLOAD_STORAGE_DIR"] = str(_TEST_UPLOAD_DIR)
 os.environ["GEMINI_API_KEY"] = ""
 
 from app.core.config import get_settings  # noqa: E402
+from app.core.security import auth_rate_limiter  # noqa: E402
 
 get_settings.cache_clear()
 
@@ -29,24 +30,29 @@ from app.models import (  # noqa: E402
     Application,
     ApplicationEvent,
     Document,
+    RefreshSession,
     Scholarship,
     ScholarshipEligibilityCriterion,
     StudentProfile,
+    User,
 )
 
 
 def _clear_all_tables() -> None:
     with SessionLocal() as session:
+        session.execute(delete(RefreshSession))
         session.execute(delete(ApplicationEvent))
         session.execute(delete(Application))
         session.execute(delete(Document))
         session.execute(delete(ScholarshipEligibilityCriterion))
         session.execute(delete(Scholarship))
         session.execute(delete(StudentProfile))
+        session.execute(delete(User))
         session.commit()
     if _TEST_UPLOAD_DIR.exists():
         shutil.rmtree(_TEST_UPLOAD_DIR, ignore_errors=True)
     os.environ["GEMINI_API_KEY"] = ""
+    auth_rate_limiter.reset()
     get_settings.cache_clear()
 
 

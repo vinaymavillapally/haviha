@@ -36,16 +36,52 @@ export type BackendApplicationStatus =
 
 export interface StudentProfile {
   id: number;
+  user_id?: number | null;
   full_name: string;
-  state: string;
-  district: string;
-  category: string;
-  annual_family_income: number;
-  course: string;
-  current_year: number;
-  institution_name: string;
+  state: string | null;
+  district: string | null;
+  category: string | null;
+  annual_family_income: number | null;
+  course: string | null;
+  current_year: number | null;
+  institution_name: string | null;
+  profile_completed: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface AuthUser {
+  id: number;
+  full_name: string;
+  email: string;
+  is_active: boolean;
+  is_demo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuthSessionResponse {
+  authenticated: boolean;
+  user: AuthUser;
+  student: StudentProfile;
+  csrf_token: string;
+}
+
+export interface LogoutResponse {
+  authenticated: boolean;
+  message: string;
+}
+
+export interface AuthRegisterRequest {
+  full_name: string;
+  email: string;
+  password: string;
+  confirm_password: string;
+}
+
+export interface AuthLoginRequest {
+  email: string;
+  password: string;
 }
 
 export interface StudentProfileCreate {
@@ -110,6 +146,71 @@ export interface ScholarshipListResponse {
   total: number;
   limit: number;
   offset: number;
+}
+
+export type DiscoveryStatus =
+  | "Eligible"
+  | "Potentially Eligible"
+  | "Not Eligible"
+  | "Information Missing"
+  | "Deadline Passed";
+
+export type ScholarshipSortBy = "relevance" | "deadline";
+
+export interface ScholarshipDiscoverySummary {
+  total_available: number;
+  eligible_count: number;
+  potential_matches_count: number;
+  closing_soon_count: number;
+  information_missing_count: number;
+  profile_completed: boolean;
+}
+
+export interface ScholarshipDiscoveryAvailableFilters {
+  education_levels: string[];
+  categories: string[];
+  states: string[];
+  scholarship_types: string[];
+  application_statuses: string[];
+}
+
+export interface ScholarshipDiscoveryItem {
+  scholarship: ScholarshipRead;
+  scholarship_type: string;
+  education_levels: string[];
+  benefits_summary: string;
+  verified_amount: string | null;
+  days_until_deadline: number | null;
+  closing_soon: boolean;
+  discovery_status: DiscoveryStatus;
+  relevance_rank: number;
+  eligibility: SchemeEligibilityResult;
+}
+
+export interface ScholarshipDiscoveryResponse {
+  summary: ScholarshipDiscoverySummary;
+  available_filters: ScholarshipDiscoveryAvailableFilters;
+  items: ScholarshipDiscoveryItem[];
+}
+
+export interface ScholarshipDocumentRequirement {
+  name: string;
+  requirement_status: "documented" | "requires_confirmation";
+  note: string;
+}
+
+export interface ScholarshipDetailAssessmentResponse {
+  scholarship: ScholarshipRead;
+  scholarship_type: string;
+  education_levels: string[];
+  benefits_summary: string;
+  verified_amount: string | null;
+  required_documents: ScholarshipDocumentRequirement[];
+  application_instructions: string[];
+  days_until_deadline: number | null;
+  closing_soon: boolean;
+  discovery_status: DiscoveryStatus;
+  eligibility: SchemeEligibilityResult;
 }
 
 export type LocationType = "Rural" | "Urban";

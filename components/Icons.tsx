@@ -14,13 +14,18 @@ import {
   Copy,
   DotsThree,
   DownloadSimple,
+  Eye,
+  EyeSlash,
   FileText,
+  GraduationCap,
   Info,
   Lifebuoy,
   ListChecks,
+  Lock,
   MagnifyingGlass,
   SealCheck,
   ShieldCheck,
+  SignOut,
   SlidersHorizontal,
   SquaresFour,
   UploadSimple,
@@ -169,4 +174,24 @@ export function InfoCircleIcon(props: PhosphorIconProps) {
 
 export function ShieldCheckIcon(props: PhosphorIconProps) {
   return <ShieldCheck weight="regular" {...props} />;
+}
+
+export function EyeIcon(props: PhosphorIconProps) {
+  return <Eye weight="regular" {...props} />;
+}
+
+export function EyeSlashIcon(props: PhosphorIconProps) {
+  return <EyeSlash weight="regular" {...props} />;
+}
+
+export function SignOutIcon(props: PhosphorIconProps) {
+  return <SignOut weight="regular" {...props} />;
+}
+
+export function LockIcon(props: PhosphorIconProps) {
+  return <Lock weight="regular" {...props} />;
+}
+
+export function ScholarshipsNavIcon(props: PhosphorIconProps) {
+  return <GraduationCap weight="regular" {...props} />;
 }

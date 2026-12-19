@@ -16,6 +16,7 @@ from app.services.document_validation_service import validate_extracted_document
 from app.services.gemini_vision_service import (
     GeminiAnalysisError,
     GeminiConfigurationError,
+    GeminiInvalidDocumentError,
     extract_document_fields_with_gemini,
 )
 from app.services.storage_service import (
@@ -153,7 +154,15 @@ async def upload_and_analyze_document(
         )
     except GeminiConfigurationError as exc:
         document.verification_status = DocumentVerificationStatus.PENDING
-        document.verification_notes = "Uploaded safely; automated analysis pending Gemini configuration."
+        document.verification_notes = (
+            "Uploaded safely; automated analysis pending Gemini configuration."
+        )
+        document.analysis_error = str(exc)
+    except GeminiInvalidDocumentError as exc:
+        document.verification_status = DocumentVerificationStatus.NEEDS_REVIEW
+        document.verification_notes = (
+            "Uploaded file could not be read by Gemini Vision; check format and re-upload."
+        )
         document.analysis_error = str(exc)
     except GeminiAnalysisError as exc:
         # Preserve the uploaded file & DB row so verification can be retried later.
@@ -212,11 +221,24 @@ def verify_existing_document(db: Session, document_id: int) -> Document:
         db.refresh(document)
         return document
     except GeminiAnalysisError as exc:
-        document.verification_status = (
-            DocumentVerificationStatus.PENDING
-            if isinstance(exc, GeminiConfigurationError)
-            else DocumentVerificationStatus.NEEDS_REVIEW
-        )
+        if isinstance(exc, GeminiConfigurationError):
+            document.verification_status = DocumentVerificationStatus.PENDING
+            if document.extracted_data is None:
+                document.verification_notes = (
+                    "Uploaded safely; automated analysis pending Gemini configuration."
+                )
+        elif isinstance(exc, GeminiInvalidDocumentError):
+            document.verification_status = DocumentVerificationStatus.NEEDS_REVIEW
+            if document.extracted_data is None:
+                document.verification_notes = (
+                    "Uploaded file could not be read by Gemini Vision; check format and re-upload."
+                )
+        else:
+            document.verification_status = DocumentVerificationStatus.NEEDS_REVIEW
+            if document.extracted_data is None:
+                document.verification_notes = (
+                    "Uploaded safely, but automated analysis failed and needs retry."
+                )
         document.analysis_error = str(exc)
         try:
             db.commit()

@@ -327,6 +327,7 @@ def get_application(
             selectinload(Application.scholarship),
             selectinload(Application.events),
         )
+        .execution_options(populate_existing=True)
         .where(Application.id == application_id)
     )
     application = db.scalar(stmt)

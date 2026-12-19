@@ -209,7 +209,15 @@ export function DocumentsWorkspace() {
     fileList: FileList | null
   ) {
     const file = fileList?.[0];
-    if (!file || !studentId || uploadingType) return;
+    if (
+      !file ||
+      !studentId ||
+      uploadingType ||
+      verifyingDocId ||
+      deletingDocId
+    ) {
+      return;
+    }
 
     setActionError(null);
     setActionFeedback(null);
@@ -246,9 +254,15 @@ export function DocumentsWorkspace() {
       });
       setInspectedDocs((prev) => ({ ...prev, [uploaded.id]: uploaded }));
       await refreshWorkspaceData();
-      setActionFeedback(
-        `${docType} uploaded (${uploaded.file_name}) — Status: ${uploaded.verification_status}.`
-      );
+      if (uploaded.analysis_error) {
+        setActionError(
+          `${docType} uploaded (${uploaded.file_name}), but extraction did not complete: ${uploaded.analysis_error}`
+        );
+      } else {
+        setActionFeedback(
+          `${docType} uploaded (${uploaded.file_name}) — Status: ${uploaded.verification_status}.`
+        );
+      }
     } catch (err) {
       setActionError(getErrorMessage(err));
     } finally {
@@ -260,7 +274,7 @@ export function DocumentsWorkspace() {
   }
 
   async function handleRetryVerify(doc: DocumentRead) {
-    if (verifyingDocId || deletingDocId) return;
+    if (verifyingDocId || deletingDocId || uploadingType) return;
     setActionError(null);
     setActionFeedback(null);
     setVerifyingDocId(doc.id);
@@ -273,13 +287,20 @@ export function DocumentsWorkspace() {
       );
     } catch (err) {
       setActionError(getErrorMessage(err));
+      try {
+        const latest = await getDocument(doc.id);
+        setInspectedDocs((prev) => ({ ...prev, [latest.id]: latest }));
+        await refreshWorkspaceData();
+      } catch {
+        // Keep existing UI error message if refreshing state fails
+      }
     } finally {
       setVerifyingDocId(null);
     }
   }
 
   async function handleDelete(doc: DocumentRead) {
-    if (deletingDocId || verifyingDocId) return;
+    if (deletingDocId || verifyingDocId || uploadingType) return;
     setActionError(null);
     setActionFeedback(null);
     setDeletingDocId(doc.id);
@@ -315,9 +336,25 @@ export function DocumentsWorkspace() {
     return (
       <div className="space-y-4">
         {doc?.analysis_error ? (
-          <div className="rounded-[14px] bg-[#FFF3D6] px-4 py-3 text-[13px]/[18px] text-[#8A5A00]">
-            <p className="font-medium">Automated extraction pending / failed</p>
-            <p className="mt-0.5">{doc.analysis_error}</p>
+          <div className="rounded-[14px] bg-[#FFF3D6] px-4 py-3 text-[13px]/[18px] text-[#8A5A00] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="font-medium">Automated extraction pending / failed</p>
+              <p className="mt-0.5">{doc.analysis_error}</p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={
+                Boolean(uploadingType) ||
+                verifyingDocId === doc.id ||
+                deletingDocId === doc.id
+              }
+              onClick={() => void handleRetryVerify(doc)}
+              className="shrink-0 self-start sm:self-center"
+            >
+              <ResetIcon size={14} />
+              {verifyingDocId === doc.id ? "Retrying..." : "Retry extraction"}
+            </Button>
           </div>
         ) : null}
 
@@ -431,7 +468,11 @@ export function DocumentsWorkspace() {
           <div className="flex flex-wrap items-center gap-2">
             <label
               className={`inline-flex h-10 items-center gap-2 rounded-full bg-white border border-[#ECEEEC] px-4 text-[13px]/[18px] font-medium text-[#111111] shadow-[0_1px_3px_rgba(17,17,17,0.08)] hover:bg-[#F5F5F5] cursor-pointer ${
-                uploadingType === slot.document_type ? "opacity-50 pointer-events-none" : ""
+                uploadingType === slot.document_type ||
+                Boolean(verifyingDocId) ||
+                Boolean(deletingDocId)
+                  ? "opacity-50 pointer-events-none"
+                  : ""
               }`}
             >
               <UploadIcon size={16} />
@@ -445,7 +486,12 @@ export function DocumentsWorkspace() {
               <input
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png"
-                disabled={Boolean(uploadingType) || !studentId}
+                disabled={
+                  Boolean(uploadingType) ||
+                  Boolean(verifyingDocId) ||
+                  Boolean(deletingDocId) ||
+                  !studentId
+                }
                 className="sr-only"
                 onChange={(e) =>
                   void handleFileSelected(slot.document_type, e.target.files)
@@ -459,7 +505,9 @@ export function DocumentsWorkspace() {
                   type="button"
                   variant="secondary"
                   disabled={
-                    verifyingDocId === doc.id || deletingDocId === doc.id
+                    Boolean(uploadingType) ||
+                    verifyingDocId === doc.id ||
+                    deletingDocId === doc.id
                   }
                   onClick={() => void handleRetryVerify(doc)}
                 >
@@ -470,7 +518,9 @@ export function DocumentsWorkspace() {
                   type="button"
                   variant="ghost"
                   disabled={
-                    deletingDocId === doc.id || verifyingDocId === doc.id
+                    Boolean(uploadingType) ||
+                    deletingDocId === doc.id ||
+                    verifyingDocId === doc.id
                   }
                   onClick={() => void handleDelete(doc)}
                   className="text-[#B02A2A] hover:bg-[#FDE4E4]"
@@ -511,7 +561,12 @@ export function DocumentsWorkspace() {
         <Button
           type="button"
           variant="primary"
-          disabled={!studentId || Boolean(uploadingType)}
+          disabled={
+            !studentId ||
+            Boolean(uploadingType) ||
+            Boolean(verifyingDocId) ||
+            Boolean(deletingDocId)
+          }
           onClick={() => fileInputRef.current?.click()}
           className="w-full sm:w-auto shrink-0"
         >
@@ -576,7 +631,12 @@ export function DocumentsWorkspace() {
           <Button
             type="button"
             variant="secondary"
-            disabled={!studentId || Boolean(uploadingType)}
+            disabled={
+              !studentId ||
+              Boolean(uploadingType) ||
+              Boolean(verifyingDocId) ||
+              Boolean(deletingDocId)
+            }
             onClick={() => fileInputRef.current?.click()}
             className="w-full sm:w-auto"
           >
@@ -588,7 +648,12 @@ export function DocumentsWorkspace() {
             ref={fileInputRef}
             type="file"
             accept=".pdf,.jpg,.jpeg,.png"
-            disabled={!studentId || Boolean(uploadingType)}
+            disabled={
+              !studentId ||
+              Boolean(uploadingType) ||
+              Boolean(verifyingDocId) ||
+              Boolean(deletingDocId)
+            }
             className="sr-only"
             onChange={(e) => void handleFileSelected(targetType, e.target.files)}
           />

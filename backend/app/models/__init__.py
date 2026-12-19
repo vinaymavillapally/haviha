@@ -2,6 +2,7 @@
 
 from app.core.database import Base
 from app.models.application import Application, ApplicationEvent
+from app.models.auth import RefreshSession, User
 from app.models.document import Document
 from app.models.enums import (
     ApplicationStatus,
@@ -19,7 +20,9 @@ __all__ = [
     "Document",
     "DocumentType",
     "DocumentVerificationStatus",
+    "RefreshSession",
     "Scholarship",
     "ScholarshipEligibilityCriterion",
     "StudentProfile",
+    "User",
 ]

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models import Application, Scholarship
 from app.seeds.scholarships import seed_verified_scholarships
 from app.services.application_service import build_application_progress
+from tests.auth_helpers import make_authenticated_client, register_and_authenticate
 
 
 def _create_student(
@@ -16,21 +17,12 @@ def _create_student(
     full_name: str,
     category: str = "BC-B",
 ) -> dict:
-    resp = client.post(
-        "/api/students",
-        json={
-            "full_name": full_name,
-            "state": "Telangana",
-            "district": "Hyderabad",
-            "category": category,
-            "annual_family_income": 140000,
-            "course": "B.Tech CSE",
-            "current_year": 2,
-            "institution_name": "JNTUH College of Engineering",
-        },
+    return register_and_authenticate(
+        client,
+        full_name=full_name,
+        category=category,
+        annual_family_income=140000,
     )
-    assert resp.status_code == 201
-    return resp.json()
 
 
 def test_tracker_listing_scholarship_filtering_pagination_and_isolation(
@@ -47,7 +39,7 @@ def test_tracker_listing_scholarship_filtering_pagination_and_isolation(
     )
 
     s1 = _create_student(client, full_name="Student Alpha", category="BC-B")
-    s2 = _create_student(client, full_name="Student Beta", category="BC-A")
+    s2_client, s2 = make_authenticated_client(full_name="Student Beta", category="BC-A")
 
     app1 = client.post(
         "/api/applications",
@@ -65,7 +57,7 @@ def test_tracker_listing_scholarship_filtering_pagination_and_isolation(
             "application_reference": "TS-TRK-002",
         },
     ).json()
-    client.post(
+    s2_client.post(
         "/api/applications",
         json={
             "student_id": s2["id"],
@@ -125,7 +117,7 @@ def test_tracker_progress_stages_valid_invalid_duplicate_and_ownership(
     )
 
     owner = _create_student(client, full_name="Owner Student")
-    intruder = _create_student(client, full_name="Other Student")
+    intruder_client, intruder = make_authenticated_client(full_name="Other Student")
 
     created = client.post(
         "/api/applications",
@@ -137,17 +129,25 @@ def test_tracker_progress_stages_valid_invalid_duplicate_and_ownership(
     ).json()
     app_id = created["id"]
 
-    # Ownership check blocks cross-student retrieval and status patching
+    # Ownership check blocks cross-student retrieval and status patching with 403
+    assert intruder_client.get(f"/api/applications/{app_id}").status_code == 403
     assert (
         client.get(f"/api/applications/{app_id}?student_id={intruder['id']}").status_code
-        == 404
+        == 403
+    )
+    assert (
+        intruder_client.patch(
+            f"/api/applications/{app_id}/status",
+            json={"status": "Institute verification"},
+        ).status_code
+        == 403
     )
     assert (
         client.patch(
             f"/api/applications/{app_id}/status?student_id={intruder['id']}",
             json={"status": "Institute verification"},
         ).status_code
-        == 404
+        == 403
     )
     assert client.get(f"/api/applications/{app_id}").json()["status"] == "Submitted"
 

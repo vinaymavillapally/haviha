@@ -28,7 +28,9 @@ export function HeroReadiness() {
 
   const firstName = student?.full_name?.trim().split(/\s+/)[0] ?? "Student";
   const academicContext = student
-    ? `${student.course} (Year ${student.current_year}) · ${student.institution_name}`
+    ? student.profile_completed
+      ? `${student.course} (Year ${student.current_year}) · ${student.institution_name}`
+      : "Profile setup needed · Complete your details to unlock personalized checks"
     : "Connecting student profile...";
 
   const score = healthReport?.health_score ?? 0;

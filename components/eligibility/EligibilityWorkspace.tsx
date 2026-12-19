@@ -72,6 +72,7 @@ export function EligibilityWorkspace() {
   } = useStudentSession();
 
   const initialTabParam = searchParams.get("tab");
+  const isOnboarding = searchParams.get("onboarding") === "1";
   const initialTab: ResultTab =
     initialTabParam === "alternatives" || initialTabParam === "eligible"
       ? "eligible"
@@ -81,9 +82,12 @@ export function EligibilityWorkspace() {
 
   const [viewTab, setViewTab] = useState<ResultTab>(initialTab);
   const [draftState, setDraftState] = useState<string | null>(null);
+  const [draftDistrict, setDraftDistrict] = useState<string | null>(null);
   const [draftCategory, setDraftCategory] = useState<string | null>(null);
   const [draftIncome, setDraftIncome] = useState<string | null>(null);
   const [draftCourse, setDraftCourse] = useState<string | null>(null);
+  const [draftYear, setDraftYear] = useState<string | null>(null);
+  const [draftInstitution, setDraftInstitution] = useState<string | null>(null);
   const [educationLevel, setEducationLevel] = useState<string>("Post-Matric");
   const [admissionType, setAdmissionType] = useState<string>("Convener");
   const [draftLocType, setDraftLocType] = useState<LocationType | null>(null);
@@ -95,12 +99,19 @@ export function EligibilityWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const stateValue = draftState ?? student?.state ?? "Telangana";
-  const category = draftCategory ?? student?.category ?? "BC-B";
+  const stateValue = draftState ?? student?.state ?? "";
+  const districtValue = draftDistrict ?? student?.district ?? "";
+  const category = draftCategory ?? student?.category ?? "";
   const incomeInput =
     draftIncome ??
-    (student ? String(student.annual_family_income) : "140000");
-  const course = draftCourse ?? student?.course ?? "B.Tech CSE";
+    (student?.annual_family_income != null
+      ? String(student.annual_family_income)
+      : "");
+  const course = draftCourse ?? student?.course ?? "";
+  const yearInput =
+    draftYear ??
+    (student?.current_year != null ? String(student.current_year) : "");
+  const institutionValue = draftInstitution ?? student?.institution_name ?? "";
   const locType = draftLocType ?? locationType;
   const result = customResult ?? sessionEligibility;
 
@@ -137,6 +148,14 @@ export function EligibilityWorkspace() {
       parsedIncome = numeric;
     }
 
+    let parsedYear: number | null = null;
+    if (yearInput.trim() !== "") {
+      const y = Number.parseInt(yearInput.trim(), 10);
+      if (Number.isInteger(y) && y >= 1 && y <= 10) {
+        parsedYear = y;
+      }
+    }
+
     return {
       state: stateValue.trim() || null,
       category: category.trim() || null,
@@ -144,7 +163,7 @@ export function EligibilityWorkspace() {
       location_type: locType,
       course: course.trim() || null,
       education_level: educationLevel,
-      current_year: student?.current_year ?? 2,
+      current_year: parsedYear,
       admission_type: admissionType,
     };
   }
@@ -179,12 +198,25 @@ export function EligibilityWorkspace() {
     setFeedback(null);
 
     const numericIncome = Number.parseInt(incomeInput.trim(), 10);
-    if (!Number.isFinite(numericIncome) || numericIncome < 0) {
-      setError("Enter a valid non-negative income before saving to student profile.");
+    const numericYear = Number.parseInt(yearInput.trim(), 10);
+    if (stateValue.trim().length < 2 || districtValue.trim().length < 2) {
+      setError("Domicile state and district must be at least 2 characters.");
       return;
     }
-    if (stateValue.trim().length < 2 || course.trim().length < 2) {
-      setError("State and course must be at least 2 characters.");
+    if (!category.trim()) {
+      setError("Select your social category before saving your profile.");
+      return;
+    }
+    if (!Number.isFinite(numericIncome) || numericIncome < 0) {
+      setError("Enter a valid non-negative annual family income.");
+      return;
+    }
+    if (course.trim().length < 2 || institutionValue.trim().length < 2) {
+      setError("Course and institution name must be at least 2 characters.");
+      return;
+    }
+    if (!Number.isInteger(numericYear) || numericYear < 1 || numericYear > 10) {
+      setError("Academic year must be between 1 and 10.");
       return;
     }
 
@@ -193,9 +225,12 @@ export function EligibilityWorkspace() {
       setLocationType(locType);
       await saveStudentProfile({
         state: stateValue.trim(),
+        district: districtValue.trim(),
         category: category.trim(),
         annual_family_income: numericIncome,
         course: course.trim(),
+        current_year: numericYear,
+        institution_name: institutionValue.trim(),
       });
       const res = await evaluateEligibility({
         student_profile: {
@@ -205,13 +240,13 @@ export function EligibilityWorkspace() {
           location_type: locType,
           course: course.trim(),
           education_level: educationLevel,
-          current_year: student.current_year,
+          current_year: numericYear,
           admission_type: admissionType,
         },
       });
       setCustomResult(res);
       setFeedback(
-        `Saved changes to ${student.full_name}'s profile and re-evaluated eligibility.`
+        `Saved ${student.full_name}'s student profile and re-evaluated eligibility.`
       );
     } catch (err) {
       setError(getErrorMessage(err));
@@ -222,9 +257,12 @@ export function EligibilityWorkspace() {
 
   function handleResetToStudent() {
     setDraftState(null);
+    setDraftDistrict(null);
     setDraftCategory(null);
     setDraftIncome(null);
     setDraftCourse(null);
+    setDraftYear(null);
+    setDraftInstitution(null);
     setDraftLocType(null);
     setCustomResult(null);
     setEducationLevel("Post-Matric");
@@ -256,6 +294,22 @@ export function EligibilityWorkspace() {
         </ButtonLink>
       </div>
 
+      {student && (!student.profile_completed || isOnboarding) ? (
+        <div
+          role="status"
+          className="rounded-[16px] border border-[#CBEFD8] bg-[#E3FAEA]/70 px-4 py-3 text-[13px]/[18px] text-[#0B3D2A]"
+        >
+          <span className="font-medium">
+            {student.profile_completed
+              ? "Profile saved."
+              : "Complete your student profile:"}
+          </span>{" "}
+          {student.profile_completed
+            ? "Your profile fields are stored privately under your account and reflected across eligibility, document validation, and Rescue Assistant."
+            : "Fill in your domicile state, district, social category, annual family income, course, year, and college below, then click Save Profile."}
+        </div>
+      ) : null}
+
       {/* 4 / 8 Column Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <FadeInSection className="lg:col-span-4">
@@ -273,20 +327,40 @@ export function EligibilityWorkspace() {
             </div>
 
             <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="elig-state"
-                  className="block text-[13px]/[18px] font-medium text-[#111111] mb-1.5"
-                >
-                  Domicile State
-                </label>
-                <input
-                  id="elig-state"
-                  type="text"
-                  value={stateValue}
-                  onChange={(e) => setDraftState(e.target.value)}
-                  className="finvero-input h-11 w-full rounded-[14px] border border-[#DADEDB] bg-white px-3.5 text-[14px]/[20px] text-[#111111]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="elig-state"
+                    className="block text-[13px]/[18px] font-medium text-[#111111] mb-1.5"
+                  >
+                    Domicile State
+                  </label>
+                  <input
+                    id="elig-state"
+                    type="text"
+                    value={stateValue}
+                    onChange={(e) => setDraftState(e.target.value)}
+                    placeholder="e.g., Telangana"
+                    className="finvero-input h-11 w-full rounded-[14px] border border-[#DADEDB] bg-white px-3.5 text-[14px]/[20px] text-[#111111]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="elig-district"
+                    className="block text-[13px]/[18px] font-medium text-[#111111] mb-1.5"
+                  >
+                    District
+                  </label>
+                  <input
+                    id="elig-district"
+                    type="text"
+                    value={districtValue}
+                    onChange={(e) => setDraftDistrict(e.target.value)}
+                    placeholder="e.g., Hyderabad"
+                    className="finvero-input h-11 w-full rounded-[14px] border border-[#DADEDB] bg-white px-3.5 text-[14px]/[20px] text-[#111111]"
+                  />
+                </div>
               </div>
 
               <div>
@@ -302,6 +376,7 @@ export function EligibilityWorkspace() {
                   onChange={(e) => setDraftCategory(e.target.value)}
                   className="finvero-input h-11 w-full rounded-[14px] border border-[#DADEDB] bg-white px-3.5 text-[14px]/[20px] text-[#111111]"
                 >
+                  <option value="">Select category</option>
                   {CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
@@ -366,19 +441,56 @@ export function EligibilityWorkspace() {
                 </div>
               </fieldset>
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="elig-course"
+                    className="block text-[13px]/[18px] font-medium text-[#111111] mb-1.5"
+                  >
+                    Course
+                  </label>
+                  <input
+                    id="elig-course"
+                    type="text"
+                    value={course}
+                    onChange={(e) => setDraftCourse(e.target.value)}
+                    placeholder="e.g., B.Tech CSE, Diploma"
+                    className="finvero-input h-11 w-full rounded-[14px] border border-[#DADEDB] bg-white px-3.5 text-[14px]/[20px] text-[#111111]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="elig-year"
+                    className="block text-[13px]/[18px] font-medium text-[#111111] mb-1.5"
+                  >
+                    Academic Year
+                  </label>
+                  <input
+                    id="elig-year"
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={yearInput}
+                    onChange={(e) => setDraftYear(e.target.value)}
+                    placeholder="1-10"
+                    className="finvero-input h-11 w-full rounded-[14px] border border-[#DADEDB] bg-white px-3.5 text-[14px]/[20px] text-[#111111] tabular-nums"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label
-                  htmlFor="elig-course"
+                  htmlFor="elig-institution"
                   className="block text-[13px]/[18px] font-medium text-[#111111] mb-1.5"
                 >
-                  Course
+                  Institution Name
                 </label>
                 <input
-                  id="elig-course"
+                  id="elig-institution"
                   type="text"
-                  value={course}
-                  onChange={(e) => setDraftCourse(e.target.value)}
-                  placeholder="e.g., B.Tech CSE, Diploma, M.Tech"
+                  value={institutionValue}
+                  onChange={(e) => setDraftInstitution(e.target.value)}
+                  placeholder="e.g., JNTUH College of Engineering"
                   className="finvero-input h-11 w-full rounded-[14px] border border-[#DADEDB] bg-white px-3.5 text-[14px]/[20px] text-[#111111]"
                 />
               </div>

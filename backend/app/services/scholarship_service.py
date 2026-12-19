@@ -13,6 +13,8 @@ def list_scholarships(
     state: str | None = None,
     category: str | None = None,
     course: str | None = None,
+    education_level: str | None = None,
+    scholarship_type: str | None = None,
     academic_year: str | None = None,
     application_status: str | None = None,
     is_active: bool | None = None,
@@ -47,6 +49,29 @@ def list_scholarships(
                 exists().where(
                     ScholarshipEligibilityCriterion.scholarship_id == Scholarship.id,
                     ScholarshipEligibilityCriterion.course_scope.ilike(course_term),
+                ),
+            )
+        )
+
+    if education_level and education_level.strip():
+        lvl_term = f"%{education_level.strip()}%"
+        filters.append(
+            exists().where(
+                ScholarshipEligibilityCriterion.scholarship_id == Scholarship.id,
+                ScholarshipEligibilityCriterion.education_level.ilike(lvl_term),
+            )
+        )
+
+    if scholarship_type and scholarship_type.strip():
+        type_norm = scholarship_type.strip().lower()
+        type_term = f"%{type_norm}%"
+        filters.append(
+            or_(
+                Scholarship.name.ilike(type_term),
+                Scholarship.course.ilike(type_term),
+                exists().where(
+                    ScholarshipEligibilityCriterion.scholarship_id == Scholarship.id,
+                    ScholarshipEligibilityCriterion.education_level.ilike(type_term),
                 ),
             )
         )

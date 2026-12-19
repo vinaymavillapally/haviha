@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import Document, StudentProfile
+from tests.auth_helpers import make_authenticated_client, register_and_authenticate
 
 # Synthetic valid file headers (never real personal documents)
 VALID_JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9"
@@ -23,21 +24,12 @@ def _create_student(
     category: str = "BC-B",
     income: int = 140000,
 ) -> dict:
-    resp = client.post(
-        "/api/students",
-        json={
-            "full_name": full_name,
-            "state": "Telangana",
-            "district": "Hyderabad",
-            "category": category,
-            "annual_family_income": income,
-            "course": "B.Tech CSE",
-            "current_year": 2,
-            "institution_name": "JNTUH College of Engineering",
-        },
+    return register_and_authenticate(
+        client,
+        full_name=full_name,
+        category=category,
+        annual_family_income=income,
     )
-    assert resp.status_code == 201
-    return resp.json()
 
 
 def _install_mock_gemini(
@@ -176,13 +168,13 @@ def test_reject_invalid_extensions_mime_signatures_size_and_missing_student(
     )
     assert too_big.status_code == 413
 
-    # Missing student ID rejected with 404
+    # Missing student ID rejected cleanly with 403 (client cannot upload on behalf of another student)
     missing_student = client.post(
         "/api/documents/upload",
         data={"student_id": "999999", "document_type": "Aadhaar"},
         files={"file": ("aadhaar.pdf", VALID_PDF, "application/pdf")},
     )
-    assert missing_student.status_code == 404
+    assert missing_student.status_code == 403
 
     # Unsupported document_type rejected with 422
     bad_type = client.post(
@@ -273,8 +265,8 @@ def test_deterministic_name_mismatch_ifsc_missing_fields_and_low_confidence(
     assert name_mismatch.json()["verification_status"] == "Mismatch"
     assert name_mismatch.json()["validation_findings"]["classification"] == "mismatch"
 
-    clean_student = _create_student(
-        client, full_name="K. Ananya", category="BC-B", income=140000
+    clean_client, clean_student = make_authenticated_client(
+        full_name="K. Ananya", category="BC-B", annual_family_income=140000
     )
     sid = str(clean_student["id"])
 
@@ -283,7 +275,7 @@ def test_deterministic_name_mismatch_ifsc_missing_fields_and_low_confidence(
         monkeypatch,
         response_text='{"document_readable": true, "account_holder_name": {"value": "K. Ananya", "confidence": 0.95, "readable": true}, "bank_name": {"value": "Demo Bank", "confidence": 0.95, "readable": true}, "ifsc": {"value": "INVALID123", "confidence": 0.95, "readable": true}, "masked_account_number": {"value": "XXXX-1111", "confidence": 0.9, "readable": true}}',
     )
-    bad_ifsc = client.post(
+    bad_ifsc = clean_client.post(
         "/api/documents/upload",
         data={"student_id": sid, "document_type": "Bank Passbook"},
         files={"file": ("bank.jpg", VALID_JPEG, "image/jpeg")},
@@ -300,7 +292,7 @@ def test_deterministic_name_mismatch_ifsc_missing_fields_and_low_confidence(
         monkeypatch,
         response_text='{"document_readable": true, "student_name": {"value": "K. Ananya", "confidence": 0.95, "readable": true}, "institution": {"value": null, "confidence": 0.0, "readable": false}, "amount": {"value": 30000, "confidence": 0.9, "readable": true}, "academic_year": {"value": "2026-27", "confidence": 0.9, "readable": true}}',
     )
-    missing_fields = client.post(
+    missing_fields = clean_client.post(
         "/api/documents/upload",
         data={"student_id": sid, "document_type": "Fee Receipt"},
         files={"file": ("fee.pdf", VALID_PDF, "application/pdf")},
@@ -317,7 +309,7 @@ def test_deterministic_name_mismatch_ifsc_missing_fields_and_low_confidence(
         monkeypatch,
         response_text='{"document_readable": true, "name": {"value": "K. Ananya", "confidence": 0.45, "readable": true}, "category": {"value": "BC-B", "confidence": 0.92, "readable": true}, "issuing_authority": {"value": "Tahsildar", "confidence": 0.9, "readable": true}}',
     )
-    low_conf = client.post(
+    low_conf = clean_client.post(
         "/api/documents/upload",
         data={"student_id": sid, "document_type": "Caste Certificate"},
         files={"file": ("caste.jpg", VALID_JPEG, "image/jpeg")},
@@ -416,3 +408,125 @@ def test_reuploading_corrected_document_supersedes_older_same_type(
     assert body["verification_status"] == "Verified"
     assert body["validation_findings"]["classification"] == "verified"
     assert body["validation_findings"]["mismatches"] == []
+
+
+def test_gemini_error_classification_transient_503_retry_and_schema_validation(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from google.genai import errors as genai_errors
+
+    student = _create_student(client, full_name="Ananya Kotha")
+    sid = str(student["id"])
+
+    # Speed up transient retry sleep during unit test
+    monkeypatch.setattr("app.services.gemini_vision_service.time.sleep", lambda _s: None)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-unit")
+    get_settings.cache_clear()
+
+    # 1. Transient 503 UNAVAILABLE on attempt 1 recovers automatically on attempt 2
+    class _TransientThenOkModels:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def generate_content(self, **_kwargs: object) -> object:
+            self.calls += 1
+            if self.calls == 1:
+                raise genai_errors.APIError(
+                    503,
+                    {"error": {"message": "Model overloaded", "status": "UNAVAILABLE"}},
+                )
+            return type(
+                "_Resp",
+                (),
+                {
+                    "text": '{"document_readable": true, "name": {"value": "Ananya Kotha", "confidence": 0.96, "readable": true}, "last_four_digits": {"value": "4321", "confidence": 0.94, "readable": true}}'
+                },
+            )()
+
+    transient_models = _TransientThenOkModels()
+    monkeypatch.setattr(
+        "app.services.gemini_vision_service.genai.Client",
+        lambda **_kwargs: type("_Client", (), {"models": transient_models})(),
+    )
+    ok_after_transient = client.post(
+        "/api/documents/upload",
+        data={"student_id": sid, "document_type": "Aadhaar"},
+        files={"file": ("aadhaar.png", VALID_PNG, "image/png")},
+    )
+    assert ok_after_transient.status_code == 201
+    assert ok_after_transient.json()["verification_status"] == "Verified"
+    assert transient_models.calls == 2
+
+    # 2. Invalid API key (HTTP 400 API_KEY_INVALID) -> Pending with specific key error
+    _install_mock_gemini(
+        monkeypatch,
+        exception=genai_errors.APIError(
+            400,
+            {"error": {"message": "API key not valid.", "status": "INVALID_ARGUMENT"}},
+        ),
+    )
+    bad_key_resp = client.post(
+        "/api/documents/upload",
+        data={"student_id": sid, "document_type": "SSC Memo"},
+        files={"file": ("ssc.pdf", VALID_PDF, "application/pdf")},
+    )
+    assert bad_key_resp.status_code == 201
+    assert bad_key_resp.json()["verification_status"] == "Pending"
+    assert "api key" in bad_key_resp.json()["analysis_error"].lower()
+    ssc_doc_id = bad_key_resp.json()["id"]
+
+    # 3. Unsupported model (HTTP 404) on /verify -> HTTP 503 with model message
+    _install_mock_gemini(
+        monkeypatch,
+        exception=genai_errors.APIError(
+            404,
+            {"error": {"message": "models/bad-model is not found", "status": "NOT_FOUND"}},
+        ),
+    )
+    bad_model_retry = client.post(f"/api/documents/{ssc_doc_id}/verify")
+    assert bad_model_retry.status_code == 503
+    assert "model" in bad_model_retry.json()["detail"].lower()
+
+    # 4. Reject corrupt/invalid document format (HTTP 400 INVALID_ARGUMENT) -> 422
+    _install_mock_gemini(
+        monkeypatch,
+        exception=genai_errors.APIError(
+            400,
+            {
+                "error": {
+                    "message": "Unable to process input image",
+                    "status": "INVALID_ARGUMENT",
+                }
+            },
+        ),
+    )
+    bad_doc_retry = client.post(f"/api/documents/{ssc_doc_id}/verify")
+    assert bad_doc_retry.status_code == 422
+    assert "corrupt" in bad_doc_retry.json()["detail"].lower()
+
+    # 5. Valid JSON failing strict Pydantic schema -> 502 malformed schema message
+    _install_mock_gemini(
+        monkeypatch,
+        response_text='{"unexpected_field": 123}',
+    )
+    schema_err_retry = client.post(f"/api/documents/{ssc_doc_id}/verify")
+    assert schema_err_retry.status_code == 502
+    assert "malformed" in schema_err_retry.json()["detail"].lower()
+
+    # 6. Persistent 503 after retries reports specific HTTP 503 detail (not generic string)
+    _install_mock_gemini(
+        monkeypatch,
+        exception=genai_errors.APIError(
+            503,
+            {"error": {"message": "High demand", "status": "UNAVAILABLE"}},
+        ),
+    )
+    persistent_503 = client.post(f"/api/documents/{ssc_doc_id}/verify")
+    assert persistent_503.status_code == 503
+    detail_503 = persistent_503.json()["detail"]
+    assert "503" in detail_503
+    assert detail_503 != "Gemini Vision service unavailable."
+    # Still only one SSC Memo record (no duplicate created on retries)
+    all_docs = client.get(f"/api/students/{sid}/documents").json()
+    assert len([d for d in all_docs if d["document_type"] == "SSC memo"]) == 1

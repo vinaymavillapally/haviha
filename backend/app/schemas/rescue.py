@@ -53,7 +53,7 @@ class RescueAskRequest(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    student_id: int = Field(gt=0)
+    student_id: int | None = Field(default=None, gt=0)
     application_id: int | None = Field(default=None, gt=0)
     question: str = Field(min_length=3, max_length=1500)
     preferred_language: PreferredLanguage = "English"
@@ -107,7 +107,7 @@ class RescueLetterRequest(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    student_id: int = Field(gt=0)
+    student_id: int | None = Field(default=None, gt=0)
     application_id: int | None = Field(default=None, gt=0)
     letter_type: LetterType
     preferred_language: PreferredLanguage = "English"

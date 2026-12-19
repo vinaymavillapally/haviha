@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import time
 from typing import Any
 
 from google import genai
@@ -86,8 +88,134 @@ class GeminiMalformedResponseError(GeminiAnalysisError):
     http_status = 502
 
 
+class GeminiInvalidDocumentError(GeminiAnalysisError):
+    http_status = 422
+
+
 class GeminiServiceError(GeminiAnalysisError):
     http_status = 503
+
+
+_SUPPORTED_VISION_MIME_TYPES: dict[str, str] = {
+    "image/jpeg": "image/jpeg",
+    "image/jpg": "image/jpeg",
+    "image/png": "image/png",
+    "application/pdf": "application/pdf",
+}
+
+_TRANSIENT_HTTP_CODES = frozenset({500, 502, 503})
+_TRANSIENT_RETRY_DELAYS_SECONDS = (0.6, 1.2)
+
+
+def _normalize_vision_mime_type(mime_type: str) -> str:
+    cleaned = (mime_type or "").split(";")[0].strip().lower()
+    normalized = _SUPPORTED_VISION_MIME_TYPES.get(cleaned)
+    if normalized is None:
+        raise GeminiInvalidDocumentError(
+            f"Unsupported MIME type '{mime_type or 'unknown'}' for Gemini Vision. "
+            "Allowed formats: JPEG, PNG, and PDF."
+        )
+    return normalized
+
+
+def _classify_gemini_api_error(
+    exc: genai_errors.APIError, *, model_name: str
+) -> GeminiAnalysisError:
+    """Map google-genai APIError codes and reasons to specific safe error classes."""
+    code = getattr(exc, "code", None)
+    status_text = str(getattr(exc, "status", "") or "").upper()
+    raw_message = str(getattr(exc, "message", "") or exc).lower()
+
+    if code == 429 or "resource_exhausted" in status_text or "quota" in raw_message:
+        return GeminiRateLimitError(
+            "Gemini Vision API rate limit or quota exceeded. Please retry shortly."
+        )
+    if code in {408, 504} or "deadline_exceeded" in status_text:
+        return GeminiTimeoutError(
+            "Gemini Vision request timed out before analysis completed. Retry extraction."
+        )
+    if (
+        "api key" in raw_message
+        or "api_key_invalid" in raw_message
+        or "api_key" in status_text.lower()
+    ):
+        return GeminiConfigurationError(
+            "Gemini API key is invalid or unauthorized. Verify GEMINI_API_KEY in backend settings."
+        )
+    if code in {401, 403} or status_text in {"UNAUTHENTICATED", "PERMISSION_DENIED"}:
+        return GeminiConfigurationError(
+            f"Gemini API authentication or permission failed (HTTP {code or 403}). "
+            "Check GEMINI_API_KEY access and billing."
+        )
+    if (
+        code == 404
+        or status_text == "NOT_FOUND"
+        or "is not found" in raw_message
+        or "not supported for generatecontent" in raw_message
+    ):
+        return GeminiConfigurationError(
+            f"Configured Gemini model '{model_name}' is unsupported or unavailable for document analysis."
+        )
+    if code == 400 or status_text == "INVALID_ARGUMENT":
+        if "mime" in raw_message:
+            return GeminiInvalidDocumentError(
+                "Gemini Vision rejected this document's MIME type. Upload a valid JPEG, PNG, or PDF."
+            )
+        if any(
+            token in raw_message
+            for token in (
+                "unable to process",
+                "invalid image",
+                "image",
+                "pdf",
+                "no pages",
+                "corrupt",
+                "password",
+                "encrypted",
+                "decode",
+            )
+        ):
+            return GeminiInvalidDocumentError(
+                "Document bytes could not be decoded by Gemini Vision (corrupt, password-protected, or unsupported format). Re-upload a clear JPEG, PNG, or unencrypted PDF."
+            )
+        return GeminiInvalidDocumentError(
+            "Gemini Vision rejected the document payload as invalid. Re-upload a valid JPEG, PNG, or PDF."
+        )
+    if code in _TRANSIENT_HTTP_CODES or status_text in {"UNAVAILABLE", "INTERNAL"}:
+        return GeminiServiceError(
+            f"Gemini Vision model '{model_name}' is temporarily overloaded or returned HTTP {code or 503}. Please retry extraction."
+        )
+    return GeminiServiceError(
+        f"Gemini Vision failed with upstream HTTP {code or 'unknown'} error. Please retry extraction."
+    )
+
+
+def _describe_empty_response(response: Any) -> str:
+    """Inspect candidate finish_reason or prompt_feedback without exposing content."""
+    prompt_feedback = getattr(response, "prompt_feedback", None)
+    block_reason = getattr(prompt_feedback, "block_reason", None)
+    if block_reason:
+        return (
+            f"Gemini Vision blocked extraction ({block_reason}). "
+            "Upload a cropped, clearer copy or verify manually."
+        )
+    candidates = getattr(response, "candidates", None) or []
+    if candidates:
+        finish_reason = getattr(candidates[0], "finish_reason", None)
+        if finish_reason:
+            reason_str = str(finish_reason)
+            upper = reason_str.upper()
+            if "SAFETY" in upper or "RECITATION" in upper or "PROHIBITED" in upper:
+                return (
+                    f"Gemini Vision stopped extraction due to content filter ({reason_str}). "
+                    "Upload a clearer cropped copy or verify manually."
+                )
+            if "MAX_TOKENS" in upper:
+                return (
+                    "Gemini Vision response exceeded token limit before finishing JSON output; retry extraction."
+                )
+            return f"Gemini Vision returned an empty response (finish_reason={reason_str})."
+    return "Gemini Vision returned an empty or non-text response."
 
 
 def _strip_additional_properties(node: Any) -> Any:
@@ -125,7 +253,10 @@ def extract_document_fields_with_gemini(
         raise GeminiConfigurationError(
             "GEMINI_API_KEY is not configured in backend settings."
         )
+    if not file_bytes:
+        raise GeminiInvalidDocumentError("Uploaded document file is empty.")
 
+    normalized_mime = _normalize_vision_mime_type(mime_type)
     schema_cls = get_extraction_schema(document_type)
     prompt = (
         f"{_PROMPT_BY_TYPE[document_type]} "
@@ -139,66 +270,117 @@ def extract_document_fields_with_gemini(
         api_key=settings.gemini_api_key,
         http_options=types.HttpOptions(timeout=timeout_ms),
     )
+    response_schema = build_gemini_response_schema(schema_cls)
 
-    try:
-        response = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=[
-                types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
-                prompt,
-            ],
-            config=types.GenerateContentConfig(
-                temperature=0.0,
-                response_mime_type="application/json",
-                response_schema=build_gemini_response_schema(schema_cls),
-            ),
-        )
-    except TimeoutError as exc:
-        logger.warning("Gemini Vision timed out for document_type=%s", document_type.value)
-        raise GeminiTimeoutError("Gemini Vision request timed out.") from exc
-    except genai_errors.APIError as exc:
-        code = getattr(exc, "code", None)
-        logger.warning(
-            "Gemini Vision APIError status=%s for document_type=%s",
-            code,
-            document_type.value,
-        )
-        if code == 429:
-            raise GeminiRateLimitError(
-                "Gemini Vision rate limit exceeded; retry shortly."
+    response: Any = None
+    last_transient_error: GeminiAnalysisError | None = None
+    max_attempts = 1 + len(_TRANSIENT_RETRY_DELAYS_SECONDS)
+
+    for attempt in range(max_attempts):
+        try:
+            response = client.models.generate_content(
+                model=settings.gemini_model,
+                contents=[
+                    types.Part.from_bytes(data=file_bytes, mime_type=normalized_mime),
+                    prompt,
+                ],
+                config=types.GenerateContentConfig(
+                    temperature=0.0,
+                    response_mime_type="application/json",
+                    response_schema=response_schema,
+                ),
+            )
+            last_transient_error = None
+            break
+        except TimeoutError as exc:
+            logger.warning(
+                "Gemini Vision timed out for document_type=%s", document_type.value
+            )
+            raise GeminiTimeoutError(
+                "Gemini Vision request timed out before completing extraction. Retry extraction."
             ) from exc
-        if code in {408, 504}:
-            raise GeminiTimeoutError("Gemini Vision request timed out.") from exc
-        if code in {400, 401, 403, 404}:
+        except genai_errors.APIError as exc:
+            code = getattr(exc, "code", None)
+            mapped = _classify_gemini_api_error(exc, model_name=settings.gemini_model)
+            logger.warning(
+                "Gemini Vision APIError status=%s attempt=%s/%s for document_type=%s",
+                code,
+                attempt + 1,
+                max_attempts,
+                document_type.value,
+            )
+            if (
+                code in _TRANSIENT_HTTP_CODES
+                and attempt < len(_TRANSIENT_RETRY_DELAYS_SECONDS)
+            ):
+                last_transient_error = mapped
+                time.sleep(_TRANSIENT_RETRY_DELAYS_SECONDS[attempt])
+                continue
+            raise mapped from exc
+        except Exception as exc:
+            err_lower = str(exc).lower()
+            if "timeout" in err_lower or "timed out" in err_lower:
+                logger.warning(
+                    "Gemini Vision timeout exception (%s) for document_type=%s",
+                    type(exc).__name__,
+                    document_type.value,
+                )
+                raise GeminiTimeoutError(
+                    "Gemini Vision request timed out before completing extraction. Retry extraction."
+                ) from exc
+            if (
+                isinstance(exc, ConnectionError)
+                and attempt < len(_TRANSIENT_RETRY_DELAYS_SECONDS)
+            ):
+                logger.warning(
+                    "Transient Gemini Vision connection error (%s) attempt=%s/%s for document_type=%s",
+                    type(exc).__name__,
+                    attempt + 1,
+                    max_attempts,
+                    document_type.value,
+                )
+                last_transient_error = GeminiServiceError(
+                    "Network connection to Gemini Vision failed temporarily. Retry extraction."
+                )
+                time.sleep(_TRANSIENT_RETRY_DELAYS_SECONDS[attempt])
+                continue
+            logger.warning(
+                "Unexpected Gemini Vision failure (%s) for document_type=%s",
+                type(exc).__name__,
+                document_type.value,
+            )
             raise GeminiServiceError(
-                f"Gemini Vision rejected the request (HTTP {code})."
+                f"Gemini Vision analysis failed unexpectedly ({type(exc).__name__}). Retry extraction."
             ) from exc
-        raise GeminiServiceError("Gemini Vision service unavailable.") from exc
-    except Exception as exc:
-        if "timeout" in str(exc).lower() or "timed out" in str(exc).lower():
-            raise GeminiTimeoutError("Gemini Vision request timed out.") from exc
-        logger.warning(
-            "Unexpected Gemini Vision failure (%s) for document_type=%s",
-            type(exc).__name__,
-            document_type.value,
-        )
-        raise GeminiServiceError("Gemini Vision analysis failed.") from exc
+
+    if last_transient_error is not None:
+        raise last_transient_error
 
     raw_text = getattr(response, "text", None)
-    if not raw_text or not isinstance(raw_text, str):
-        raise GeminiMalformedResponseError(
-            "Gemini Vision returned an empty or non-text response."
-        )
+    if not raw_text or not isinstance(raw_text, str) or not raw_text.strip():
+        raise GeminiMalformedResponseError(_describe_empty_response(response))
 
     try:
-        validated = schema_cls.model_validate_json(raw_text)
-    except ValidationError as exc:
+        parsed_payload = json.loads(raw_text)
+    except json.JSONDecodeError as exc:
         logger.warning(
-            "Malformed Gemini Vision JSON for document_type=%s",
+            "Malformed non-JSON Gemini Vision output for document_type=%s",
             document_type.value,
         )
         raise GeminiMalformedResponseError(
-            "Gemini Vision returned malformed or schema-invalid JSON."
+            "Gemini Vision returned malformed non-JSON output; retry extraction."
+        ) from exc
+
+    try:
+        validated = schema_cls.model_validate(parsed_payload)
+    except ValidationError as exc:
+        logger.warning(
+            "Pydantic validation failed on Gemini Vision output for document_type=%s (%s)",
+            document_type.value,
+            type(exc).__name__,
+        )
+        raise GeminiMalformedResponseError(
+            "Gemini Vision output failed malformed-schema or field validation; retry extraction."
         ) from exc
 
     return validated.model_dump(mode="json")

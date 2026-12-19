@@ -19,6 +19,7 @@ from app.seeds.scholarships import (
     VERIFIED_TELANGANA_SCHOLARSHIPS,
     seed_verified_scholarships,
 )
+from tests.auth_helpers import register_and_authenticate
 
 
 def test_scholarship_schema_and_criteria_relationships_exist(
@@ -70,19 +71,17 @@ def test_seed_script_is_idempotent_and_preserves_timestamps_and_records(
     assert first_run["updated_schemes"] == 0
     assert first_run["created_criteria"] == 19
 
-    student = client.post(
-        "/api/students",
-        json={
-            "full_name": "Ananya Kotha",
-            "state": "Telangana",
-            "district": "Hyderabad",
-            "category": "BC-B",
-            "annual_family_income": 140000,
-            "course": "B.Tech CSE",
-            "current_year": 2,
-            "institution_name": "JNTUH College of Engineering",
-        },
-    ).json()
+    student = register_and_authenticate(
+        client,
+        full_name="Ananya Kotha",
+        state="Telangana",
+        district="Hyderabad",
+        category="BC-B",
+        annual_family_income=140000,
+        course="B.Tech CSE",
+        current_year=2,
+        institution_name="JNTUH College of Engineering",
+    )
     bc_scheme = db_session.scalar(
         select(Scholarship).where(
             Scholarship.name == "Telangana ePASS Post-Matric Scholarship (BC)"

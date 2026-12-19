@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.enums import ApplicationStatus
 from app.seeds.scholarships import seed_verified_scholarships
+from tests.auth_helpers import make_authenticated_client, register_and_authenticate
 
 _VALID_PNG = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
@@ -64,21 +65,12 @@ def _create_student(
     category: str = "BC-B",
     income: int = 140000,
 ) -> dict:
-    resp = client.post(
-        "/api/students",
-        json={
-            "full_name": full_name,
-            "state": "Telangana",
-            "district": "Hyderabad",
-            "category": category,
-            "annual_family_income": income,
-            "course": "B.Tech CSE",
-            "current_year": 2,
-            "institution_name": "JNTUH College of Engineering",
-        },
+    return register_and_authenticate(
+        client,
+        full_name=full_name,
+        category=category,
+        annual_family_income=income,
     )
-    assert resp.status_code == 201
-    return resp.json()
 
 
 def _mock_gemini(monkeypatch: pytest.MonkeyPatch, response_text: str) -> None:
@@ -174,8 +166,8 @@ def test_missing_documents_and_unknown_scheme_requirements(
     )
 
     # Student with SC Post-Matric tracked application + 4 verified docs (Bank passbook & Fee receipt missing)
-    sc_student = _create_student(client, category="SC", income=200000)
-    app_resp = client.post(
+    sc_client, sc_student = make_authenticated_client(category="SC", annual_family_income=200000)
+    app_resp = sc_client.post(
         "/api/applications",
         json={
             "student_id": sc_student["id"],
@@ -193,7 +185,7 @@ def test_missing_documents_and_unknown_scheme_requirements(
     for doc_type in ("Aadhaar", "Income certificate", "Caste certificate", "SSC memo"):
         fname, data, mime, default_payload = _ALL_VERIFIED_PAYLOADS[doc_type]
         _upload_doc(
-            client,
+            sc_client,
             monkeypatch,
             student_id=sc_student["id"],
             doc_type=doc_type,
@@ -203,7 +195,7 @@ def test_missing_documents_and_unknown_scheme_requirements(
             mime=mime,
         )
 
-    sc_health = client.get(f"/api/students/{sc_student['id']}/health").json()
+    sc_health = sc_client.get(f"/api/students/{sc_student['id']}/health").json()
     assert sc_health["application_id"] == app_resp.json()["id"]
     assert sc_health["scholarship_id"] == sc_post_matric["id"]
     assert sc_health["document_summary"]["missing_documents"] == [
@@ -221,7 +213,7 @@ def test_missing_documents_and_unknown_scheme_requirements(
     assert all(item["is_blocking"] is False for item in sc_health["correction_checklist"])
 
     # Scoped against Overseas scheme (partially_verified, no full document checklist in DB)
-    overseas_health = client.get(
+    overseas_health = sc_client.get(
         f"/api/students/{sc_student['id']}/health?scholarship_id={overseas_sc['id']}"
     ).json()
     assert overseas_health["scholarship_id"] == overseas_sc["id"]
@@ -232,11 +224,11 @@ def test_missing_documents_and_unknown_scheme_requirements(
     )
 
     # EBC student: Caste certificate is not_applicable and omitted without penalty
-    ebc_student = _create_student(client, category="EBC", income=140000)
+    ebc_client, ebc_student = make_authenticated_client(category="EBC", annual_family_income=140000)
     for doc_type in ("Aadhaar", "Income certificate", "SSC memo", "Bank passbook", "Fee receipt"):
         fname, data, mime, payload = _ALL_VERIFIED_PAYLOADS[doc_type]
         _upload_doc(
-            client,
+            ebc_client,
             monkeypatch,
             student_id=ebc_student["id"],
             doc_type=doc_type,
@@ -245,7 +237,7 @@ def test_missing_documents_and_unknown_scheme_requirements(
             content=data,
             mime=mime,
         )
-    ebc_health = client.get(f"/api/students/{ebc_student['id']}/health").json()
+    ebc_health = ebc_client.get(f"/api/students/{ebc_student['id']}/health").json()
     assert ebc_health["document_summary"]["applicable_core_types"] == 5
     assert ebc_health["document_summary"]["not_applicable_documents"] == ["Caste certificate"]
     assert ebc_health["health_score"] == 100
@@ -435,11 +427,12 @@ def test_score_boundaries_and_missing_student_errors(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Missing student -> 404
-    missing = client.get("/api/students/99999/health")
-    assert missing.status_code == 404
+    # Unauthenticated request -> 401
+    assert client.get("/api/students/99999/health").status_code == 401
 
     student = _create_student(client, category="BC-B")
+    # Cross-student / non-owned student -> 403
+    assert client.get("/api/students/99999/health").status_code == 403
     # Missing scholarship -> 404
     bad_sch = client.get(f"/api/students/{student['id']}/health?scholarship_id=99999")
     assert bad_sch.status_code == 404
@@ -502,7 +495,7 @@ def test_score_boundaries_and_missing_student_errors(
     assert s_95["health_status"] == "Needs Attention"
 
     # Clamping test at 0: student with 6 mismatched docs cannot go below 0
-    bad_student = _create_student(client, full_name="Real Student", category="BC-B")
+    bad_client, bad_student = make_authenticated_client(full_name="Real Student", category="BC-B")
     mismatch_payloads = {
         "Aadhaar": '{"document_readable": true, "name": {"value": "Wrong Name", "confidence": 0.9, "readable": true}}',
         "Income certificate": '{"document_readable": true, "student_or_parent_name": {"value": "Wrong Name", "confidence": 0.9, "readable": true}, "annual_income": {"value": 999999, "confidence": 0.9, "readable": true}, "issuing_authority": {"value": "Auth", "confidence": 0.9, "readable": true}, "issue_date": {"value": "2026-10-10", "confidence": 0.9, "readable": true}}',
@@ -513,15 +506,19 @@ def test_score_boundaries_and_missing_student_errors(
     }
     for doc_type, payload in mismatch_payloads.items():
         _upload_doc(
-            client,
+            bad_client,
             monkeypatch,
             student_id=bad_student["id"],
             doc_type=doc_type,
             payload_json=payload,
         )
 
-    s_0 = client.get(f"/api/students/{bad_student['id']}/health").json()
+    s_0 = bad_client.get(f"/api/students/{bad_student['id']}/health").json()
     assert len(s_0["document_summary"]["mismatch_documents"]) == 6
     assert s_0["score_breakdown"]["mismatch_penalty"] == 90
     assert s_0["health_score"] == 0
     assert s_0["health_status"] == "Critical"
+
+    # Cross-student / non-owned health report returns 403 Forbidden
+    forbidden = bad_client.get("/api/students/999999/health")
+    assert forbidden.status_code == 403

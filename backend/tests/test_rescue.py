@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models.enums import ApplicationStatus
 from app.seeds.scholarships import seed_verified_scholarships
+from tests.auth_helpers import make_authenticated_client, register_and_authenticate
 
 _VALID_PNG = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
@@ -24,21 +25,12 @@ def _create_student(
     category: str = "BC-B",
     income: int = 140000,
 ) -> dict:
-    resp = client.post(
-        "/api/students",
-        json={
-            "full_name": full_name,
-            "state": "Telangana",
-            "district": "Hyderabad",
-            "category": category,
-            "annual_family_income": income,
-            "course": "B.Tech CSE",
-            "current_year": 2,
-            "institution_name": "JNTUH College of Engineering",
-        },
+    return register_and_authenticate(
+        client,
+        full_name=full_name,
+        category=category,
+        annual_family_income=income,
     )
-    assert resp.status_code == 201
-    return resp.json()
 
 
 def _create_application(
@@ -195,22 +187,22 @@ def test_missing_student_and_missing_or_foreign_application(
     )
 
     s1 = _create_student(client, full_name="Student One")
-    s2 = _create_student(client, full_name="Student Two")
+    s2_client, s2 = make_authenticated_client(full_name="Student Two")
     app_s2 = _create_application(
-        client,
+        s2_client,
         student_id=s2["id"],
         scholarship_id=bc_scheme["id"],
         ref="TS-FOREIGN-01",
         status_value=ApplicationStatus.SUBMITTED.value,
     )
 
-    # Missing student -> 404 on ask & generate-letter
+    # Spoofing another/missing student_id -> 403 Forbidden
     assert (
         client.post(
             "/api/rescue/ask",
             json={"student_id": 99999, "question": "Why is my status pending?"},
         ).status_code
-        == 404
+        == 403
     )
     assert (
         client.post(
@@ -220,7 +212,7 @@ def test_missing_student_and_missing_or_foreign_application(
                 "letter_type": "institute_verification_follow_up",
             },
         ).status_code
-        == 404
+        == 403
     )
 
     # Non-existent application -> 404

@@ -62,13 +62,15 @@ class StudentProfileRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    user_id: int | None = None
     full_name: str
-    state: str
-    district: str
-    category: str
-    annual_family_income: int
-    course: str
-    current_year: int
-    institution_name: str
+    state: str | None = None
+    district: str | None = None
+    category: str | None = None
+    annual_family_income: int | None = None
+    course: str | None = None
+    current_year: int | None = None
+    institution_name: str | None = None
+    profile_completed: bool = False
     created_at: datetime
     updated_at: datetime

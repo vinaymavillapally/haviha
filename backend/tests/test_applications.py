@@ -13,27 +13,25 @@ from app.models import (
     Scholarship,
     StudentProfile,
 )
+from tests.auth_helpers import register_and_authenticate
 
 
 def _create_student_and_scholarships(
     client: TestClient,
     db_session: Session,
 ) -> tuple[int, int, int]:
-    student_resp = client.post(
-        "/api/students",
-        json={
-            "full_name": "Kiran Reddy",
-            "state": "Telangana",
-            "district": "Warangal",
-            "category": "BC-A",
-            "annual_family_income": 120000,
-            "course": "B.Tech ECE",
-            "current_year": 2,
-            "institution_name": "KU College of Engineering",
-        },
+    student = register_and_authenticate(
+        client,
+        full_name="Kiran Reddy",
+        state="Telangana",
+        district="Warangal",
+        category="BC-A",
+        annual_family_income=120000,
+        course="B.Tech ECE",
+        current_year=2,
+        institution_name="KU College of Engineering",
     )
-    assert student_resp.status_code == 201
-    student_id = student_resp.json()["id"]
+    student_id = student["id"]
 
     active_sch = Scholarship(
         name="Active State Scheme",
@@ -130,16 +128,16 @@ def test_application_validation_foreign_keys_conflicts_and_missing(
         client, db_session
     )
 
-    # Missing student FK
+    # Cross-student / mismatched student FK forbidden -> 403
     missing_student = client.post(
         "/api/applications",
         json={
             "student_id": 999999,
             "scholarship_id": active_sch_id,
-            "application_reference": "REF-404-STUDENT",
+            "application_reference": "REF-403-STUDENT",
         },
     )
-    assert missing_student.status_code == 404
+    assert missing_student.status_code == 403
 
     # Missing scholarship FK
     missing_sch = client.post(

@@ -9,10 +9,13 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import func, select
 
 from app.api.router import api_router
 from app.core.config import get_settings
-from app.core.database import engine, init_db
+from app.core.database import SessionLocal, engine, init_db
+from app.models.student import StudentProfile
+from app.services.auth_service import DEMO_STUDENT_FULL_NAME, ensure_demo_account_seeded
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +24,15 @@ logger = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Initialize SQLite storage on startup and dispose the engine on shutdown."""
     init_db()
+    with SessionLocal() as db:
+        has_legacy_demo = db.scalars(
+            select(StudentProfile.id).where(
+                StudentProfile.user_id.is_(None),
+                func.lower(StudentProfile.full_name) == DEMO_STUDENT_FULL_NAME.lower(),
+            )
+        ).first()
+        if has_legacy_demo is not None:
+            ensure_demo_account_seeded(db)
     yield
     engine.dispose()
 
@@ -53,6 +65,7 @@ def create_app() -> FastAPI:
                 "detail": exc.detail,
                 "service": settings.service_name,
             },
+            headers=exc.headers,
         )
 
     @application.exception_handler(RequestValidationError)

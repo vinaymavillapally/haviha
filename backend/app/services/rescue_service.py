@@ -378,6 +378,15 @@ def _fallback_letter_content(
         else "Applicable Telangana Scholarship Scheme"
     )
 
+    course_label = student.course or "Course not yet specified"
+    year_label = (
+        str(student.current_year) if student.current_year is not None else "Not specified"
+    )
+    institution_label = student.institution_name or "Institution not yet specified"
+    district_label = student.district or "District not specified"
+    state_label = student.state or "Telangana"
+    category_label = student.category or "Category not specified"
+
     if preferred_language == "Telugu":
         subjects_te: dict[LetterType, str] = {
             "institute_verification_follow_up": f"విషయం: స్కాలర్‌షిప్ దరఖాస్తు ({app_ref}) సంస్థ స్థాయి ధృవీకరణపై అభ్యర్థన",
@@ -389,8 +398,8 @@ def _fallback_letter_content(
         salutation = "గౌరవనీయ స్కాలర్‌షిప్ ధృవీకరణ అధికారి / ప్రిన్సిపాల్ గారికి,"
         body = (
             f"{salutation}\n\n"
-            f"నేను {student.full_name}, {student.institution_name} ({student.district}, {student.state}) లో "
-            f"{student.course} ({student.current_year}వ సంవత్సరం) చదువుతున్నాను (వర్గం: {student.category}).\n\n"
+            f"నేను {student.full_name}, {institution_label} ({district_label}, {state_label}) లో "
+            f"{course_label} ({year_label}వ సంవత్సరం) చదువుతున్నాను (వర్గం: {category_label}).\n\n"
             f"నా {scheme_name} దరఖాస్తు (రిఫరెన్స్ నంబర్: {app_ref}) కు సంబంధించి ఈ క్రింది అంశాన్ని "
             f"మీ దృష్టికి తీసుకువస్తున్నాను:\n"
             f"- అంశం / సమస్య: {issue_summary}\n"
@@ -398,8 +407,8 @@ def _fallback_letter_content(
             f"దయచేసి నా దరఖాస్తును పరిశీలించి తగిన సహాయం చేయగలరని మనవి.\n\n"
             f"ధన్యవాదాలతో,\n"
             f"{student.full_name}\n"
-            f"{student.course}, సంవత్సరం {student.current_year}\n"
-            f"{student.institution_name}\n"
+            f"{course_label}, సంవత్సరం {year_label}\n"
+            f"{institution_label}\n"
             f"దరఖాస్తు రిఫరెన్స్: {app_ref}"
         )
         return subjects_te[letter_type], salutation, body
@@ -416,8 +425,8 @@ def _fallback_letter_content(
         f"{salutation}\n\n"
         f"Subject: {subjects_en[letter_type]}\n\n"
         f"Respected Sir/Madam,\n\n"
-        f"I am {student.full_name}, currently enrolled in {student.course} (Year {student.current_year}) "
-        f"at {student.institution_name}, {student.district}, {student.state} (Category: {student.category}).\n\n"
+        f"I am {student.full_name}, currently enrolled in {course_label} (Year {year_label}) "
+        f"at {institution_label}, {district_label}, {state_label} (Category: {category_label}).\n\n"
         f"I am writing regarding my application for {scheme_name} (Application Reference: {app_ref}). "
         f"Summary of issue: {issue_summary}\n\n"
         f"Requested action: {requested_action}\n\n"
@@ -426,7 +435,7 @@ def _fallback_letter_content(
         f"Thanking you,\n"
         f"Yours sincerely,\n"
         f"{student.full_name}\n"
-        f"{student.course} (Year {student.current_year}), {student.institution_name}\n"
+        f"{course_label} (Year {year_label}), {institution_label}\n"
         f"Application Reference: {app_ref}"
     )
     return subjects_en[letter_type], salutation, body

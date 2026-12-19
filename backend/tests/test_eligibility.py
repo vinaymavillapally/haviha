@@ -3,13 +3,20 @@
 from datetime import date
 
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Scholarship, ScholarshipEligibilityCriterion
 from app.seeds.scholarships import seed_verified_scholarships
+from tests.auth_helpers import register_and_authenticate
 
 EVAL_DATE_OPEN = "2026-12-19"
+
+
+@pytest.fixture(autouse=True)
+def _authenticate_eligibility_client(client: TestClient) -> None:
+    register_and_authenticate(client)
 
 
 def _scheme_id_by_name(db_session: Session, name: str) -> int:

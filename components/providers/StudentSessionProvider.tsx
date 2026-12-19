@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -10,43 +11,44 @@ import {
 } from "react";
 import {
   ApiClientError,
-  createStudentProfile,
   evaluateEligibility,
+  fetchCurrentSession,
   getErrorMessage,
   getStudentHealthReport,
-  getStudentProfile,
+  hasCsrfSessionCookie,
   listApplications,
   listStudentDocuments,
-  updateStudentProfile,
+  loginAccount,
+  loginDemoAccount,
+  logoutAccount,
+  refreshAuthSession,
+  registerAccount,
+  setUnauthorizedSessionHandler,
+  updateMyStudentProfile,
 } from "@/lib/api/client";
 import type {
   ApplicationHealthReportResponse,
   ApplicationRead,
+  AuthLoginRequest,
+  AuthRegisterRequest,
+  AuthSessionResponse,
+  AuthUser,
   DocumentRead,
   EligibilityEvaluateResponse,
   LocationType,
   StudentProfile,
-  StudentProfileCreate,
   StudentProfileUpdate,
 } from "@/lib/api/types";
 
-const STUDENT_STORAGE_KEY = "haviha_student_id";
-const LOCATION_STORAGE_KEY = "haviha_student_location_type";
-
-export const DEFAULT_SYNTHETIC_STUDENT: StudentProfileCreate = {
-  full_name: "Ananya Kotha",
-  state: "Telangana",
-  district: "Hyderabad",
-  category: "BC-B",
-  annual_family_income: 140000,
-  course: "B.Tech CSE",
-  current_year: 2,
-  institution_name: "JNTUH College of Engineering",
-};
+const LOCATION_STORAGE_PREFIX = "haviha_location_type_";
+const AUTH_ROUTES = new Set(["/login", "/register"]);
 
 interface StudentSessionContextValue {
+  user: AuthUser | null;
   student: StudentProfile | null;
   studentId: number | null;
+  authenticated: boolean;
+  isDemoAccount: boolean;
   locationType: LocationType;
   setLocationType: (loc: LocationType) => void;
   initializing: boolean;
@@ -57,60 +59,30 @@ interface StudentSessionContextValue {
   eligibility: EligibilityEvaluateResponse | null;
   dataLoading: boolean;
   dataError: string | null;
+  login: (payload: AuthLoginRequest) => Promise<AuthSessionResponse>;
+  register: (payload: AuthRegisterRequest) => Promise<AuthSessionResponse>;
+  loginDemo: () => Promise<AuthSessionResponse>;
+  logout: () => Promise<void>;
   retrySession: () => Promise<void>;
   refreshWorkspaceData: (targetStudent?: StudentProfile) => Promise<void>;
   saveStudentProfile: (patch: StudentProfileUpdate) => Promise<StudentProfile>;
-  createNewDemoStudent: (
-    override?: Partial<StudentProfileCreate>
-  ) => Promise<StudentProfile>;
 }
 
 const StudentSessionContext = createContext<StudentSessionContextValue | null>(
   null
 );
 
-let activeBootstrapPromise: Promise<StudentProfile> | null = null;
-
-async function resolveOrBootstrapStudent(): Promise<StudentProfile> {
-  if (activeBootstrapPromise) {
-    return activeBootstrapPromise;
-  }
-
-  activeBootstrapPromise = (async () => {
-    const rawSaved =
-      typeof window !== "undefined"
-        ? window.localStorage.getItem(STUDENT_STORAGE_KEY)
-        : null;
-    const parsedId = rawSaved ? Number.parseInt(rawSaved, 10) : NaN;
-
-    if (Number.isInteger(parsedId) && parsedId > 0) {
-      try {
-        return await getStudentProfile(parsedId);
-      } catch (error) {
-        if (!(error instanceof ApiClientError && error.status === 404)) {
-          throw error;
-        }
-        if (typeof window !== "undefined") {
-          window.localStorage.removeItem(STUDENT_STORAGE_KEY);
-        }
-      }
-    }
-
-    const created = await createStudentProfile(DEFAULT_SYNTHETIC_STUDENT);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(STUDENT_STORAGE_KEY, String(created.id));
-    }
-    return created;
-  })();
-
-  try {
-    return await activeBootstrapPromise;
-  } finally {
-    activeBootstrapPromise = null;
-  }
+function readSavedLocation(studentId: number | null): LocationType {
+  if (typeof window === "undefined" || !studentId) return "Urban";
+  const raw = window.localStorage.getItem(`${LOCATION_STORAGE_PREFIX}${studentId}`);
+  return raw === "Rural" || raw === "Urban" ? raw : "Urban";
 }
 
 export function StudentSessionProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [student, setStudent] = useState<StudentProfile | null>(null);
   const [locationType, setLocationTypeState] = useState<LocationType>("Urban");
   const [initializing, setInitializing] = useState<boolean>(true);
@@ -125,25 +97,37 @@ export function StudentSessionProvider({ children }: { children: ReactNode }) {
   const [dataLoading, setDataLoading] = useState<boolean>(false);
   const [dataError, setDataError] = useState<string | null>(null);
 
-  const setLocationType = useCallback((loc: LocationType) => {
-    setLocationTypeState(loc);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(LOCATION_STORAGE_KEY, loc);
-    }
+  const authenticated = Boolean(user && student);
+  const isDemoAccount = Boolean(user?.is_demo);
+  const currentStudentId = student?.id ?? null;
+
+  const clearClientSessionState = useCallback(() => {
+    setUser(null);
+    setStudent(null);
+    setHealthReport(null);
+    setDocuments([]);
+    setApplications([]);
+    setEligibility(null);
+    setDataError(null);
   }, []);
 
-  const refreshWorkspaceData = useCallback(
-    async (
-      targetStudent?: StudentProfile,
-      locOverride?: LocationType
-    ): Promise<void> => {
-      const profile = targetStudent ?? student;
-      if (!profile) return;
+  const setLocationType = useCallback(
+    (loc: LocationType) => {
+      setLocationTypeState(loc);
+      if (typeof window !== "undefined" && currentStudentId) {
+        window.localStorage.setItem(
+          `${LOCATION_STORAGE_PREFIX}${currentStudentId}`,
+          loc
+        );
+      }
+    },
+    [currentStudentId]
+  );
 
-      const effectiveLocation = locOverride ?? locationType;
+  const loadWorkspaceDataForStudent = useCallback(
+    async (profile: StudentProfile, effectiveLocation: LocationType) => {
       setDataLoading(true);
       setDataError(null);
-
       try {
         const [healthRes, docsRes, appsRes, eligRes] = await Promise.all([
           getStudentHealthReport(profile.id),
@@ -172,71 +156,123 @@ export function StudentSessionProvider({ children }: { children: ReactNode }) {
         setDataLoading(false);
       }
     },
-    [student, locationType]
+    []
   );
 
-  const bootstrap = useCallback(async () => {
+  const refreshWorkspaceData = useCallback(
+    async (targetStudent?: StudentProfile): Promise<void> => {
+      const profile = targetStudent ?? student;
+      if (!profile) return;
+      await loadWorkspaceDataForStudent(profile, locationType);
+    },
+    [student, locationType, loadWorkspaceDataForStudent]
+  );
+
+  const applyAuthenticatedSession = useCallback(
+    async (session: AuthSessionResponse) => {
+      setUser(session.user);
+      setStudent(session.student);
+      setSessionError(null);
+      const savedLoc = readSavedLocation(session.student.id);
+      setLocationTypeState(savedLoc);
+      await loadWorkspaceDataForStudent(session.student, savedLoc);
+    },
+    [loadWorkspaceDataForStudent]
+  );
+
+  const hydrateSession = useCallback(async () => {
     setInitializing(true);
     setSessionError(null);
-    let savedLoc: LocationType = "Urban";
+
+    // Clean up legacy shared demo key so real users never inherit it
     if (typeof window !== "undefined") {
-      const rawLoc = window.localStorage.getItem(LOCATION_STORAGE_KEY);
-      if (rawLoc === "Rural" || rawLoc === "Urban") {
-        savedLoc = rawLoc;
-        setLocationTypeState(rawLoc);
-      }
+      window.localStorage.removeItem("haviha_student_id");
     }
 
     try {
-      const resolved = await resolveOrBootstrapStudent();
-      setStudent(resolved);
-      await refreshWorkspaceData(resolved, savedLoc);
+      let session: AuthSessionResponse | null = null;
+      try {
+        session = await fetchCurrentSession();
+      } catch (err) {
+        if (
+          err instanceof ApiClientError &&
+          err.status === 401 &&
+          hasCsrfSessionCookie()
+        ) {
+          try {
+            session = await refreshAuthSession();
+          } catch (refreshErr) {
+            if (
+              !(refreshErr instanceof ApiClientError && refreshErr.status === 401)
+            ) {
+              throw refreshErr;
+            }
+            session = null;
+          }
+        } else if (err instanceof ApiClientError && err.status === 401) {
+          session = null;
+        } else {
+          throw err;
+        }
+      }
+
+      if (session) {
+        await applyAuthenticatedSession(session);
+      } else {
+        clearClientSessionState();
+      }
     } catch (error) {
+      clearClientSessionState();
       setSessionError(getErrorMessage(error));
     } finally {
       setInitializing(false);
     }
-  }, [refreshWorkspaceData]);
+  }, [applyAuthenticatedSession, clearClientSessionState]);
 
   useEffect(() => {
     let active = true;
     async function initOnMount() {
-      let savedLoc: LocationType = "Urban";
       if (typeof window !== "undefined") {
-        const rawLoc = window.localStorage.getItem(LOCATION_STORAGE_KEY);
-        if (rawLoc === "Rural" || rawLoc === "Urban") {
-          savedLoc = rawLoc;
-        }
+        window.localStorage.removeItem("haviha_student_id");
       }
       try {
-        const resolved = await resolveOrBootstrapStudent();
+        let session: AuthSessionResponse | null = null;
+        try {
+          session = await fetchCurrentSession();
+        } catch (err) {
+          if (
+            err instanceof ApiClientError &&
+            err.status === 401 &&
+            hasCsrfSessionCookie()
+          ) {
+            try {
+              session = await refreshAuthSession();
+            } catch (refreshErr) {
+              if (
+                !(
+                  refreshErr instanceof ApiClientError &&
+                  refreshErr.status === 401
+                )
+              ) {
+                throw refreshErr;
+              }
+              session = null;
+            }
+          } else if (err instanceof ApiClientError && err.status === 401) {
+            session = null;
+          } else {
+            throw err;
+          }
+        }
         if (!active) return;
-        setLocationTypeState(savedLoc);
-        setStudent(resolved);
-        const [healthRes, docsRes, appsRes, eligRes] = await Promise.all([
-          getStudentHealthReport(resolved.id),
-          listStudentDocuments(resolved.id),
-          listApplications({ student_id: resolved.id, limit: 50, offset: 0 }),
-          evaluateEligibility({
-            student_profile: {
-              state: resolved.state,
-              category: resolved.category,
-              annual_family_income: resolved.annual_family_income,
-              location_type: savedLoc,
-              course: resolved.course,
-              education_level: "Post-Matric",
-              current_year: resolved.current_year,
-              admission_type: "Convener",
-            },
-          }),
-        ]);
-        if (!active) return;
-        setHealthReport(healthRes);
-        setDocuments(docsRes);
-        setApplications(appsRes.items);
-        setEligibility(eligRes);
+        if (session) {
+          await applyAuthenticatedSession(session);
+        } else {
+          clearClientSessionState();
+        }
       } catch (error) {
         if (active) {
+          clearClientSessionState();
           setSessionError(getErrorMessage(error));
         }
       } finally {
@@ -249,45 +285,90 @@ export function StudentSessionProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [applyAuthenticatedSession, clearClientSessionState]);
+
+  useEffect(() => {
+    setUnauthorizedSessionHandler(() => {
+      clearClientSessionState();
+      if (!AUTH_ROUTES.has(pathname)) {
+        router.replace("/login");
+      }
+    });
+    return () => setUnauthorizedSessionHandler(null);
+  }, [clearClientSessionState, pathname, router]);
+
+  useEffect(() => {
+    if (initializing || sessionError) return;
+    const isAuthRoute = AUTH_ROUTES.has(pathname);
+
+    if (!authenticated && !isAuthRoute) {
+      router.replace("/login");
+      return;
+    }
+
+    if (authenticated && isAuthRoute) {
+      if (!student?.profile_completed) {
+        router.replace("/eligibility?onboarding=1");
+      } else {
+        router.replace("/");
+      }
+    }
+  }, [authenticated, initializing, pathname, router, sessionError, student?.profile_completed]);
+
+  const login = useCallback(
+    async (payload: AuthLoginRequest): Promise<AuthSessionResponse> => {
+      const session = await loginAccount(payload);
+      await applyAuthenticatedSession(session);
+      return session;
+    },
+    [applyAuthenticatedSession]
+  );
+
+  const register = useCallback(
+    async (payload: AuthRegisterRequest): Promise<AuthSessionResponse> => {
+      const session = await registerAccount(payload);
+      await applyAuthenticatedSession(session);
+      return session;
+    },
+    [applyAuthenticatedSession]
+  );
+
+  const loginDemo = useCallback(async (): Promise<AuthSessionResponse> => {
+    const session = await loginDemoAccount();
+    await applyAuthenticatedSession(session);
+    return session;
+  }, [applyAuthenticatedSession]);
+
+  const logout = useCallback(async (): Promise<void> => {
+    try {
+      await logoutAccount();
+    } finally {
+      clearClientSessionState();
+      router.replace("/login");
+    }
+  }, [clearClientSessionState, router]);
 
   const saveStudentProfile = useCallback(
     async (patch: StudentProfileUpdate): Promise<StudentProfile> => {
       if (!student) {
-        throw new ApiClientError("No active student session initialized.");
+        throw new ApiClientError("Authentication required before saving profile.");
       }
-      const updated = await updateStudentProfile(student.id, patch);
+      const updated = await updateMyStudentProfile(patch);
       setStudent(updated);
-      await refreshWorkspaceData(updated);
+      await loadWorkspaceDataForStudent(updated, locationType);
       return updated;
     },
-    [student, refreshWorkspaceData]
-  );
-
-  const createNewDemoStudent = useCallback(
-    async (
-      override?: Partial<StudentProfileCreate>
-    ): Promise<StudentProfile> => {
-      setSessionError(null);
-      const created = await createStudentProfile({
-        ...DEFAULT_SYNTHETIC_STUDENT,
-        ...override,
-      });
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(STUDENT_STORAGE_KEY, String(created.id));
-      }
-      setStudent(created);
-      await refreshWorkspaceData(created);
-      return created;
-    },
-    [refreshWorkspaceData]
+    [student, locationType, loadWorkspaceDataForStudent]
   );
 
   return (
     <StudentSessionContext.Provider
       value={{
+        user,
         student,
         studentId: student?.id ?? null,
+        authenticated,
+        isDemoAccount,
         locationType,
         setLocationType,
         initializing,
@@ -298,10 +379,13 @@ export function StudentSessionProvider({ children }: { children: ReactNode }) {
         eligibility,
         dataLoading,
         dataError,
-        retrySession: bootstrap,
-        refreshWorkspaceData: (target) => refreshWorkspaceData(target),
+        login,
+        register,
+        loginDemo,
+        logout,
+        retrySession: hydrateSession,
+        refreshWorkspaceData,
         saveStudentProfile,
-        createNewDemoStudent,
       }}
     >
       {children}

@@ -119,7 +119,7 @@ def _resolve_requirement_statuses(
     limitations: list[str] = []
 
     if not target_scholarships:
-        cat_norm = student.category.strip().lower()
+        cat_norm = (student.category or "").strip().lower()
         if cat_norm in _NON_CASTE_CATEGORIES or cat_norm.startswith("ebc"):
             statuses[DocumentType.CASTE_CERTIFICATE] = "not_applicable"
         limitations.append(

@@ -1,9 +1,11 @@
-"""API route for deterministic scholarship eligibility evaluation."""
+"""Authenticated API route for deterministic scholarship eligibility evaluation."""
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_student, require_csrf_for_cookie_mutation
 from app.core.database import get_db
+from app.models.student import StudentProfile
 from app.schemas.eligibility import (
     EligibilityEvaluateRequest,
     EligibilityEvaluateResponse,
@@ -20,9 +22,11 @@ router = APIRouter(prefix="/eligibility", tags=["eligibility"])
 )
 def evaluate_eligibility_endpoint(
     payload: EligibilityEvaluateRequest,
+    _current_student: StudentProfile = Depends(get_current_student),
+    _: None = Depends(require_csrf_for_cookie_mutation),
     db: Session = Depends(get_db),
 ) -> EligibilityEvaluateResponse:
-    """Evaluate a student profile against verified database scholarship criteria."""
+    """Evaluate the authenticated user's profile criteria against database scholarships."""
     return evaluate_eligibility(
         db,
         student_profile=payload.student_profile,

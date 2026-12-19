@@ -1,9 +1,25 @@
-"""API routes for secure scholarship document upload, verification, and management."""
+"""Authenticated API routes for secure scholarship document upload, verification, and management."""
 
-from fastapi import APIRouter, Depends, File, Form, Path, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Path,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy.orm import Session
 
+from app.api.deps import (
+    assert_student_ownership,
+    get_current_student,
+    require_csrf_for_cookie_mutation,
+)
 from app.core.database import get_db
+from app.models.student import StudentProfile
 from app.schemas.document import DocumentRead
 from app.services.document_service import (
     delete_document,
@@ -16,6 +32,18 @@ from app.services.document_service import (
 router = APIRouter(tags=["documents"])
 
 
+def _get_owned_document_or_403(
+    db: Session, document_id: int, current_student: StudentProfile
+):
+    document = get_document(db, document_id)
+    if document.student_id != current_student.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to access another student's document.",
+        )
+    return document
+
+
 @router.post(
     "/documents/upload",
     response_model=DocumentRead,
@@ -23,19 +51,36 @@ router = APIRouter(tags=["documents"])
     summary="Upload a scholarship document and run AI extraction + validation",
 )
 async def upload_document_endpoint(
-    student_id: int = Form(..., gt=0),
     document_type: str = Form(..., min_length=1, max_length=64),
     file: UploadFile = File(...),
+    student_id: int | None = Form(default=None, gt=0),
+    current_student: StudentProfile = Depends(get_current_student),
+    _: None = Depends(require_csrf_for_cookie_mutation),
     db: Session = Depends(get_db),
 ) -> DocumentRead:
-    """Validate and privately store an uploaded document, then analyze it."""
+    """Validate and privately store an uploaded document for the authenticated student."""
+    owner_student_id = assert_student_ownership(student_id, current_student)
     document = await upload_and_analyze_document(
         db,
-        student_id=student_id,
+        student_id=owner_student_id,
         raw_document_type=document_type,
         upload=file,
     )
     return DocumentRead.model_validate(document)
+
+
+@router.get(
+    "/students/me/documents",
+    response_model=list[DocumentRead],
+    summary="List uploaded documents for the authenticated student profile",
+)
+def list_my_documents_endpoint(
+    current_student: StudentProfile = Depends(get_current_student),
+    db: Session = Depends(get_db),
+) -> list[DocumentRead]:
+    """Retrieve all documents associated with the authenticated student profile."""
+    docs = list_student_documents(db, current_student.id)
+    return [DocumentRead.model_validate(doc) for doc in docs]
 
 
 @router.get(
@@ -45,24 +90,27 @@ async def upload_document_endpoint(
 )
 def get_document_endpoint(
     document_id: int = Path(gt=0),
+    current_student: StudentProfile = Depends(get_current_student),
     db: Session = Depends(get_db),
 ) -> DocumentRead:
-    """Retrieve a single document record without exposing private storage paths."""
-    document = get_document(db, document_id)
+    """Retrieve an owned document record without exposing private storage paths."""
+    document = _get_owned_document_or_403(db, document_id, current_student)
     return DocumentRead.model_validate(document)
 
 
 @router.get(
     "/students/{student_id}/documents",
     response_model=list[DocumentRead],
-    summary="List uploaded documents for a student profile",
+    summary="List uploaded documents for the authenticated student profile",
 )
 def list_student_documents_endpoint(
     student_id: int = Path(gt=0),
+    current_student: StudentProfile = Depends(get_current_student),
     db: Session = Depends(get_db),
 ) -> list[DocumentRead]:
-    """Retrieve all documents associated with a student profile."""
-    docs = list_student_documents(db, student_id)
+    """Retrieve documents belonging strictly to the authenticated student."""
+    owner_student_id = assert_student_ownership(student_id, current_student)
+    docs = list_student_documents(db, owner_student_id)
     return [DocumentRead.model_validate(doc) for doc in docs]
 
 
@@ -73,9 +121,12 @@ def list_student_documents_endpoint(
 )
 def verify_document_endpoint(
     document_id: int = Path(gt=0),
+    current_student: StudentProfile = Depends(get_current_student),
+    _: None = Depends(require_csrf_for_cookie_mutation),
     db: Session = Depends(get_db),
 ) -> DocumentRead:
-    """Retry or rerun verification on a previously uploaded document."""
+    """Retry or rerun verification on an owned document."""
+    _get_owned_document_or_403(db, document_id, current_student)
     document = verify_existing_document(db, document_id)
     return DocumentRead.model_validate(document)
 
@@ -87,8 +138,11 @@ def verify_document_endpoint(
 )
 def delete_document_endpoint(
     document_id: int = Path(gt=0),
+    current_student: StudentProfile = Depends(get_current_student),
+    _: None = Depends(require_csrf_for_cookie_mutation),
     db: Session = Depends(get_db),
 ) -> Response:
-    """Delete a document record and safely remove its file from private storage."""
+    """Delete an owned document record and safely remove its file from private storage."""
+    _get_owned_document_or_403(db, document_id, current_student)
     delete_document(db, document_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

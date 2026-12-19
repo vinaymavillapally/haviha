@@ -78,7 +78,7 @@ class ApplicationCreate(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    student_id: int = Field(gt=0)
+    student_id: int | None = Field(default=None, gt=0)
     scholarship_id: int = Field(gt=0)
     application_reference: str = Field(min_length=3, max_length=80)
     status: ApplicationStatus = ApplicationStatus.SUBMITTED

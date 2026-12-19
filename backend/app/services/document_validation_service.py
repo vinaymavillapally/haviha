@@ -253,6 +253,12 @@ def validate_extracted_document(
                     "needs_review",
                     f"Could not parse annual income value '{inc_field['value']}' deterministically.",
                 )
+            elif student.annual_family_income is None:
+                add_check(
+                    "income_profile_missing",
+                    "needs_review",
+                    f"Income Certificate lists Rs. {cert_income:,}; complete declared family income in your profile to verify consistency.",
+                )
             elif cert_income != student.annual_family_income:
                 add_check(
                     "income_consistency",
@@ -292,7 +298,13 @@ def validate_extracted_document(
         cat_field = extracted_data.get("category")
         if isinstance(cat_field, dict) and cat_field.get("readable") and cat_field.get("value"):
             extracted_cat = str(cat_field["value"]).strip()
-            if _normalize_category(extracted_cat) == _normalize_category(student.category):
+            if not student.category or not student.category.strip():
+                add_check(
+                    "category_profile_missing",
+                    "needs_review",
+                    f"Caste Certificate lists '{extracted_cat}'; complete social category in your profile to verify consistency.",
+                )
+            elif _normalize_category(extracted_cat) == _normalize_category(student.category):
                 add_check(
                     "category_consistency",
                     "verified",

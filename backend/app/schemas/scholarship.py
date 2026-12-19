@@ -5,9 +5,19 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
+from app.schemas.eligibility import SchemeEligibilityResult
+
 ApplicationWindowStatus = Literal["open", "closed", "requires_confirmation"]
 VerificationLevel = Literal["verified", "partially_verified", "needs_confirmation", "unverified"]
 IncomeOperator = Literal["<=", "<"]
+DiscoveryStatus = Literal[
+    "Eligible",
+    "Potentially Eligible",
+    "Not Eligible",
+    "Information Missing",
+    "Deadline Passed",
+]
+ScholarshipSortBy = Literal["relevance", "deadline"]
 
 _NON_NULLABLE_UPDATE_FIELDS = frozenset(
     {
@@ -141,3 +151,71 @@ class ScholarshipListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class ScholarshipDiscoverySummary(BaseModel):
+    """Summary counters for the authenticated student's scholarship discovery view."""
+
+    total_available: int
+    eligible_count: int
+    potential_matches_count: int
+    closing_soon_count: int
+    information_missing_count: int
+    profile_completed: bool
+
+
+class ScholarshipDiscoveryAvailableFilters(BaseModel):
+    """Distinct filter options derived strictly from database catalog records."""
+
+    education_levels: list[str]
+    categories: list[str]
+    states: list[str]
+    scholarship_types: list[str]
+    application_statuses: list[str]
+
+
+class ScholarshipDiscoveryItem(BaseModel):
+    """Single scholarship card entry paired with deterministic eligibility status."""
+
+    scholarship: ScholarshipRead
+    scholarship_type: str
+    education_levels: list[str]
+    benefits_summary: str
+    verified_amount: str | None = None
+    days_until_deadline: int | None = None
+    closing_soon: bool = False
+    discovery_status: DiscoveryStatus
+    relevance_rank: int
+    eligibility: SchemeEligibilityResult
+
+
+class ScholarshipDiscoveryResponse(BaseModel):
+    """Complete authenticated discovery catalog payload with summary counts and items."""
+
+    summary: ScholarshipDiscoverySummary
+    available_filters: ScholarshipDiscoveryAvailableFilters
+    items: list[ScholarshipDiscoveryItem]
+
+
+class ScholarshipDocumentRequirement(BaseModel):
+    """Document requirement entry with explicit verification scope."""
+
+    name: str
+    requirement_status: Literal["documented", "requires_confirmation"]
+    note: str
+
+
+class ScholarshipDetailAssessmentResponse(BaseModel):
+    """Full scholarship detail view paired with authenticated eligibility breakdown."""
+
+    scholarship: ScholarshipRead
+    scholarship_type: str
+    education_levels: list[str]
+    benefits_summary: str
+    verified_amount: str | None = None
+    required_documents: list[ScholarshipDocumentRequirement]
+    application_instructions: list[str]
+    days_until_deadline: int | None = None
+    closing_soon: bool = False
+    discovery_status: DiscoveryStatus
+    eligibility: SchemeEligibilityResult
