@@ -24,6 +24,7 @@ from app.services.gemini_vision_service import (
     GeminiRateLimitError,
     GeminiServiceError,
     GeminiTimeoutError,
+    build_gemini_response_schema,
 )
 
 logger = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ def _invoke_gemini_json(
             config=types.GenerateContentConfig(
                 temperature=0.2,
                 response_mime_type="application/json",
-                response_schema=schema_cls,
+                response_schema=build_gemini_response_schema(schema_cls),
             ),
         )
     except TimeoutError as exc:
@@ -72,6 +73,10 @@ def _invoke_gemini_json(
             ) from exc
         if code in {408, 504}:
             raise GeminiTimeoutError("Gemini rescue request timed out.") from exc
+        if code in {400, 401, 403, 404}:
+            raise GeminiServiceError(
+                f"Gemini rescue rejected the request (HTTP {code})."
+            ) from exc
         raise GeminiServiceError("Gemini rescue service unavailable.") from exc
     except Exception as exc:
         if "timeout" in str(exc).lower() or "timed out" in str(exc).lower():

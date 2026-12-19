@@ -17,7 +17,7 @@ _TEST_DB_PATH = Path(_TEMP_DIR.name) / "test_haviha.db"
 _TEST_UPLOAD_DIR = Path(_TEMP_DIR.name) / "uploads"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB_PATH.as_posix()}"
 os.environ["UPLOAD_STORAGE_DIR"] = str(_TEST_UPLOAD_DIR)
-os.environ.pop("GEMINI_API_KEY", None)
+os.environ["GEMINI_API_KEY"] = ""
 
 from app.core.config import get_settings  # noqa: E402
 
@@ -46,6 +46,7 @@ def _clear_all_tables() -> None:
         session.commit()
     if _TEST_UPLOAD_DIR.exists():
         shutil.rmtree(_TEST_UPLOAD_DIR, ignore_errors=True)
+    os.environ["GEMINI_API_KEY"] = ""
     get_settings.cache_clear()
 
 

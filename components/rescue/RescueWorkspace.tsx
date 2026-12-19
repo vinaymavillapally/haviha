@@ -3,21 +3,18 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
-  CaretDownIcon,
   CopyIcon,
   DownloadIcon,
-  InfoCircleIcon,
   ResetIcon,
   SuccessIcon,
   WarningStatusIcon,
 } from "@/components/Icons";
 import { useStudentSession } from "@/components/providers/StudentSessionProvider";
 import { Button } from "@/components/ui/Button";
-import { DetailDrawer } from "@/components/ui/DetailDrawer";
 import { FadeInSection, HAVIHA_EASE } from "@/components/ui/MotionPrimitives";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatusBadge } from "@/components/ui/StatusPill";
@@ -73,8 +70,15 @@ const LETTER_TYPE_OPTIONS: {
 export function RescueWorkspace() {
   const searchParams = useSearchParams();
   const prefersReduced = useReducedMotion();
-  const { studentId, student, applications, healthReport, initializing } =
-    useStudentSession();
+  const {
+    studentId,
+    student,
+    applications,
+    healthReport,
+    initializing,
+    sessionError,
+    retrySession,
+  } = useStudentSession();
 
   const paramAppId = searchParams.get("application_id");
   const parsedParamAppId = paramAppId ? Number.parseInt(paramAppId, 10) : NaN;
@@ -106,8 +110,6 @@ export function RescueWorkspace() {
   const [letterError, setLetterError] = useState<string | null>(null);
 
   const [copied, setCopied] = useState<boolean>(false);
-  const [tabletContextOpen, setTabletContextOpen] = useState<boolean>(false);
-  const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
 
   const defaultAppId =
     applications.length > 0
@@ -121,7 +123,18 @@ export function RescueWorkspace() {
 
   async function handleAskSubmit(e?: FormEvent) {
     if (e) e.preventDefault();
-    if (!studentId || askLoading || question.trim().length < 3) return;
+    if (askLoading) return;
+    if (!studentId) {
+      setAskError(
+        sessionError ?? "Student profile is not ready yet. Please retry connection."
+      );
+      return;
+    }
+    if (question.trim().length < 3) {
+      setAskError("Please enter a question of at least 3 characters.");
+      return;
+    }
+
     setAskLoading(true);
     setAskError(null);
     try {
@@ -140,7 +153,13 @@ export function RescueWorkspace() {
   }
 
   async function handleGenerateLetter() {
-    if (!studentId || letterLoading) return;
+    if (letterLoading) return;
+    if (!studentId) {
+      setLetterError(
+        sessionError ?? "Student profile is not ready yet. Please retry connection."
+      );
+      return;
+    }
     setLetterLoading(true);
     setLetterError(null);
     try {
@@ -186,144 +205,6 @@ export function RescueWorkspace() {
     URL.revokeObjectURL(url);
   }
 
-  function renderEvidenceContext() {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <StatusBadge
-            status={
-              askResponse
-                ? askResponse.reason_verified
-                  ? "warning"
-                  : "info"
-                : "neutral"
-            }
-            label={
-              askResponse
-                ? askResponse.reason_verified
-                  ? "Evidence Verified"
-                  : "Reason Unconfirmed"
-                : "Ready to Analyze"
-            }
-            size="sm"
-          />
-          {askResponse ? (
-            <span className="text-[11px]/[14px] text-[#6B716E]">
-              {askResponse.ai_used
-                ? "Gemini Grounded"
-                : "Deterministic Fallback"}
-            </span>
-          ) : null}
-        </div>
-
-        {askResponse ? (
-          <>
-            <div>
-              <p className="text-[12px]/[16px] text-[#6B716E]">Likely Reason</p>
-              <p className="mt-1 text-[14px]/[22px] font-medium text-[#111111]">
-                {askResponse.likely_reason}
-              </p>
-              <p className="mt-1.5 text-[14px]/[22px] text-[#6B716E]">
-                {askResponse.explanation}
-              </p>
-            </div>
-
-            {askResponse.supporting_evidence.length > 0 ? (
-              <div className="pt-3 border-t border-[#ECEEEC] space-y-2">
-                <p className="text-[12px]/[16px] font-medium text-[#111111]">
-                  Confirmed Supporting Evidence
-                </p>
-                <ul className="space-y-1.5">
-                  {askResponse.supporting_evidence.map((ev) => (
-                    <li
-                      key={ev}
-                      className="flex items-start gap-2 text-[13px]/[20px] text-[#111111]"
-                    >
-                      <SuccessIcon
-                        size={16}
-                        style={{ color: "#1FA24A" }}
-                        className="shrink-0 mt-0.5"
-                      />
-                      <span>{ev}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {askResponse.possible_explanations.length > 0 ? (
-              <div className="pt-3 border-t border-[#ECEEEC] space-y-2">
-                <p className="text-[12px]/[16px] font-medium text-[#8A5A00]">
-                  Unconfirmed Possibilities (Verify on ePASS)
-                </p>
-                <ul className="space-y-1.5">
-                  {askResponse.possible_explanations.map((pos) => (
-                    <li
-                      key={pos}
-                      className="flex items-start gap-2 text-[13px]/[20px] text-[#6B716E]"
-                    >
-                      <WarningStatusIcon
-                        size={16}
-                        style={{ color: "#E5A100" }}
-                        className="shrink-0 mt-0.5"
-                      />
-                      <span>{pos}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            <div className="pt-3 border-t border-[#ECEEEC] space-y-2">
-              <p className="text-[12px]/[16px] font-medium text-[#111111]">
-                Recommended Next Steps
-              </p>
-              <ul className="space-y-1.5 text-[13px]/[20px] text-[#111111]">
-                {askResponse.recommended_next_steps.map((step) => (
-                  <li key={step}>• {step}</li>
-                ))}
-              </ul>
-            </div>
-
-            {askResponse.fallback_reason ? (
-              <p className="rounded-[12px] bg-[#FFF3D6] px-3 py-2 text-[12px]/[16px] text-[#8A5A00]">
-                Deterministic fallback active: {askResponse.fallback_reason}
-              </p>
-            ) : null}
-
-            <p className="text-[11px]/[16px] text-[#6B716E] pt-2 border-t border-[#ECEEEC]">
-              {askResponse.uncertainty_disclaimer}
-            </p>
-          </>
-        ) : (
-          <div className="space-y-2">
-            <p className="text-[14px]/[22px] text-[#6B716E]">
-              Ask a question about your application status or document findings
-              to inspect confirmed evidence separately from unconfirmed
-              possibilities.
-            </p>
-            {healthReport && healthReport.issues.length > 0 ? (
-              <p className="text-[12px]/[18px] text-[#111111]">
-                Detected {healthReport.issues.length} health issue(s) across your
-                documents ready for context-aware rescue analysis.
-              </p>
-            ) : null}
-          </div>
-        )}
-
-        <div className="pt-2 flex justify-end">
-          <Link
-            href="/documents"
-            className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px]/[18px] font-medium text-[#111111] hover:bg-[#F5F5F5] transition-colors"
-          >
-            Check Vault
-            <ArrowUpRightIcon size={14} />
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-5 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
@@ -347,45 +228,8 @@ export function RescueWorkspace() {
         </div>
       </div>
 
-      {/* Tablet Accordion Context Card */}
-      <div className="hidden sm:block lg:hidden finvero-card overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setTabletContextOpen((prev) => !prev)}
-          aria-expanded={tabletContextOpen}
-          className="w-full h-14 px-5 flex items-center justify-between text-[16px]/[24px] font-medium text-[#111111] cursor-pointer"
-        >
-          <span>Rescue Evidence &amp; Next Actions</span>
-          <CaretDownIcon
-            size={18}
-            className={`transition-transform duration-200 ${
-              tabletContextOpen ? "rotate-180" : ""
-            }`}
-          />
-        </button>
-        <AnimatePresence initial={false}>
-          {tabletContextOpen ? (
-            <m.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={
-                prefersReduced
-                  ? { duration: 0 }
-                  : { duration: 0.22, ease: HAVIHA_EASE }
-              }
-              className="overflow-hidden"
-            >
-              <div className="px-5 pb-5 pt-2 border-t border-[#ECEEEC]">
-                {renderEvidenceContext()}
-              </div>
-            </m.div>
-          ) : null}
-        </AnimatePresence>
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left: Ask Form + Letter Scenario Selector + Grounded Analysis (5 cols) */}
+        {/* Left: Ask Form + Letter Scenario Selector (5 cols) */}
         <FadeInSection className="lg:col-span-5">
           <aside className="space-y-5">
             <form
@@ -397,9 +241,26 @@ export function RescueWorkspace() {
                   Ask Rescue Assistant
                 </h2>
                 <span className="text-[12px]/[16px] text-[#6B716E]">
-                  {student ? student.full_name : "Loading profile"}
+                  {student
+                    ? student.full_name
+                    : initializing
+                      ? "Loading profile..."
+                      : "Profile unavailable"}
                 </span>
               </div>
+
+              {!studentId && !initializing ? (
+                <div className="rounded-[12px] bg-[#FDE4E4] px-3 py-2 flex items-center justify-between gap-2 text-[12px]/[16px] text-[#B02A2A]">
+                  <span>{sessionError ?? "Backend profile not connected."}</span>
+                  <button
+                    type="button"
+                    onClick={() => void retrySession()}
+                    className="underline font-medium shrink-0 cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : null}
 
               <div>
                 <label
@@ -419,9 +280,7 @@ export function RescueWorkspace() {
                   }}
                   className="finvero-input min-h-11 h-11 w-full truncate rounded-[14px] border border-[#DADEDB] bg-white px-3.5 text-[13px]/[18px] text-[#111111]"
                 >
-                  <option value="">
-                    General vault (no specific app)
-                  </option>
+                  <option value="">General vault (no specific app)</option>
                   {applications.map((app) => (
                     <option key={app.id} value={app.id}>
                       {app.application_reference} · {app.scholarship.category} (
@@ -444,17 +303,26 @@ export function RescueWorkspace() {
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   placeholder="Ask about a rejection reason, verification delay, IFSC mismatch, or income issue..."
-                  className="finvero-input min-h-[92px] w-full resize-y rounded-[14px] border border-[#DADEDB] bg-white px-4 py-3 text-[14px]/[22px] text-[#111111] placeholder:text-[#8A8F8C]"
+                  className={`finvero-input min-h-[92px] w-full resize-y rounded-[14px] border border-[#DADEDB] bg-white px-4 py-3 text-[14px]/[22px] text-[#111111] placeholder:text-[#8A8F8C] ${
+                    language === "Telugu" ? "font-telugu" : ""
+                  }`}
                 />
               </div>
 
               {askError ? (
-                <p
+                <div
                   role="alert"
-                  className="rounded-[12px] bg-[#FDE4E4] px-3 py-2 text-[12px]/[16px] text-[#B02A2A]"
+                  className="rounded-[12px] bg-[#FDE4E4] px-3 py-2 flex items-center justify-between gap-2 text-[12px]/[16px] text-[#B02A2A]"
                 >
-                  {askError}
-                </p>
+                  <span>{askError}</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleAskSubmit()}
+                    className="underline font-medium shrink-0 cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </div>
               ) : null}
 
               <Button
@@ -561,19 +429,205 @@ export function RescueWorkspace() {
                   : `Generate ${language} Letter`}
               </Button>
             </div>
-
-            {/* Desktop Evidence Context Card */}
-            <div className="hidden lg:block finvero-card p-5 space-y-4">
-              <h2 className="text-[16px]/[24px] font-medium text-[#111111]">
-                Evidence &amp; Explanation
-              </h2>
-              {renderEvidenceContext()}
-            </div>
           </aside>
         </FadeInSection>
 
-        {/* Right: Generated Explanation Summary & Editable Letter Stationery (7 cols) */}
-        <FadeInSection delay={0.05} className="lg:col-span-7">
+        {/* Right: Immediate Rescue Answer & Evidence + Editable Grievance Letter (7 cols) */}
+        <FadeInSection delay={0.05} className="lg:col-span-7 space-y-5">
+          {/* Primary Rescue Answer Card — always visible across desktop, tablet, mobile */}
+          <section
+            aria-label="Rescue explanation and evidence"
+            aria-live="polite"
+            className="finvero-card p-4 sm:p-6 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 min-h-[36px]">
+              <h2 className="text-[16px]/[24px] font-medium text-[#111111]">
+                Rescue Analysis &amp; Evidence
+              </h2>
+
+              <div className="flex items-center gap-2">
+                {askLoading ? (
+                  <StatusBadge status="info" label="Analyzing..." size="sm" />
+                ) : askResponse ? (
+                  <>
+                    <StatusBadge
+                      status={
+                        askResponse.reason_verified ? "warning" : "info"
+                      }
+                      label={
+                        askResponse.reason_verified
+                          ? "Evidence Verified"
+                          : "Reason Unconfirmed"
+                      }
+                      size="sm"
+                    />
+                    <span className="text-[11px]/[14px] text-[#6B716E]">
+                      {askResponse.ai_used
+                        ? "Gemini Grounded"
+                        : "Deterministic Fallback"}
+                    </span>
+                  </>
+                ) : (
+                  <StatusBadge
+                    status="neutral"
+                    label="Ready to Analyze"
+                    size="sm"
+                  />
+                )}
+              </div>
+            </div>
+
+            {askLoading ? (
+              <div className="py-6 space-y-3">
+                <div className="h-4 w-2/3 rounded-full bg-[#F5F5F5] animate-pulse" />
+                <div className="h-3.5 w-full rounded-full bg-[#F5F5F5] animate-pulse" />
+                <div className="h-3.5 w-5/6 rounded-full bg-[#F5F5F5] animate-pulse" />
+                <p className="text-[12px]/[16px] text-[#6B716E] pt-1">
+                  Reviewing student profile, documents, and tracked application
+                  status...
+                </p>
+              </div>
+            ) : askResponse ? (
+              <m.div
+                key={`${askResponse.preferred_language}-${askResponse.detected_scenarios.join(",")}-${askResponse.explanation.slice(0, 24)}`}
+                initial={{ opacity: 0.4, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={
+                  prefersReduced
+                    ? { duration: 0 }
+                    : { duration: 0.16, ease: HAVIHA_EASE }
+                }
+                className={`space-y-4 ${
+                  askResponse.preferred_language === "Telugu"
+                    ? "font-telugu"
+                    : ""
+                }`}
+              >
+                <div>
+                  <p className="text-[12px]/[16px] text-[#6B716E]">
+                    Likely Reason
+                  </p>
+                  <p className="mt-1 text-[15px]/[24px] font-medium text-[#111111]">
+                    {askResponse.likely_reason}
+                  </p>
+                  <p className="mt-1.5 text-[14px]/[22px] text-[#6B716E]">
+                    {askResponse.explanation}
+                  </p>
+                </div>
+
+                {askResponse.supporting_evidence.length > 0 ? (
+                  <div className="pt-3 border-t border-[#ECEEEC] space-y-2">
+                    <p className="text-[12px]/[16px] font-medium text-[#111111]">
+                      Confirmed Supporting Evidence
+                    </p>
+                    <ul className="space-y-1.5">
+                      {askResponse.supporting_evidence.map((ev) => (
+                        <li
+                          key={ev}
+                          className="flex items-start gap-2 text-[13px]/[20px] text-[#111111]"
+                        >
+                          <SuccessIcon
+                            size={16}
+                            style={{ color: "#1FA24A" }}
+                            className="shrink-0 mt-0.5"
+                          />
+                          <span>{ev}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {askResponse.possible_explanations.length > 0 ? (
+                  <div className="pt-3 border-t border-[#ECEEEC] space-y-2">
+                    <p className="text-[12px]/[16px] font-medium text-[#8A5A00]">
+                      Unconfirmed Possibilities (Verify on ePASS)
+                    </p>
+                    <ul className="space-y-1.5">
+                      {askResponse.possible_explanations.map((pos) => (
+                        <li
+                          key={pos}
+                          className="flex items-start gap-2 text-[13px]/[20px] text-[#6B716E]"
+                        >
+                          <WarningStatusIcon
+                            size={16}
+                            style={{ color: "#E5A100" }}
+                            className="shrink-0 mt-0.5"
+                          />
+                          <span>{pos}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {askResponse.recommended_next_steps.length > 0 ? (
+                  <div className="pt-3 border-t border-[#ECEEEC] space-y-2">
+                    <p className="text-[12px]/[16px] font-medium text-[#111111]">
+                      Recommended Next Steps
+                    </p>
+                    <ul className="space-y-1.5 text-[13px]/[20px] text-[#111111]">
+                      {askResponse.recommended_next_steps.map((step) => (
+                        <li key={step}>• {step}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {askResponse.source_references.length > 0 ? (
+                  <div className="pt-2 flex flex-wrap items-center gap-3 text-[12px]/[16px] text-[#6B716E]">
+                    <span>Verified Sources:</span>
+                    {askResponse.source_references.map((url) => (
+                      <a
+                        key={url}
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#1D55B8] hover:underline break-all"
+                      >
+                        {url}
+                      </a>
+                    ))}
+                  </div>
+                ) : null}
+
+                {askResponse.fallback_reason ? (
+                  <p className="rounded-[12px] bg-[#FFF3D6] px-3 py-2 text-[12px]/[16px] text-[#8A5A00]">
+                    Deterministic fallback active: {askResponse.fallback_reason}
+                  </p>
+                ) : null}
+
+                <div className="pt-2 border-t border-[#ECEEEC] flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px]/[16px] text-[#6B716E] flex-1 min-w-[200px]">
+                    {askResponse.uncertainty_disclaimer}
+                  </p>
+                  <Link
+                    href="/documents"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px]/[18px] font-medium text-[#111111] hover:bg-[#F5F5F5] transition-colors shrink-0"
+                  >
+                    Check Vault
+                    <ArrowUpRightIcon size={14} />
+                  </Link>
+                </div>
+              </m.div>
+            ) : (
+              <div className="space-y-2 py-2">
+                <p className="text-[14px]/[22px] text-[#6B716E]">
+                  Submit a question on the left to inspect confirmed evidence
+                  from your student profile, document vault, and tracked
+                  applications separately from unconfirmed possibilities.
+                </p>
+                {healthReport && healthReport.issues.length > 0 ? (
+                  <p className="text-[12px]/[18px] text-[#111111]">
+                    Detected {healthReport.issues.length} health issue(s) ready
+                    for rescue analysis.
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </section>
+
+          {/* Formal Grievance Letter Card */}
           <section
             aria-label="Grievance letter generator"
             className="finvero-card overflow-hidden flex flex-col"
@@ -581,20 +635,12 @@ export function RescueWorkspace() {
             <div className="h-14 sm:h-16 px-4 sm:px-6 border-b border-[#ECEEEC] flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-[16px]/[24px] font-medium text-[#111111] truncate">
-                  {letterResponse?.subject ?? "Formal Clarification / Grievance Letter"}
+                  {letterResponse?.subject ??
+                    "Formal Clarification / Grievance Letter"}
                 </h2>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMobileSheetOpen(true)}
-                  aria-label="View evidence details"
-                  className="sm:hidden flex h-11 w-11 items-center justify-center rounded-full bg-[#F5F5F5] text-[#111111]"
-                >
-                  <InfoCircleIcon size={18} />
-                </button>
-
                 <div className="hidden sm:flex items-center gap-2">
                   <Button
                     type="button"
@@ -660,7 +706,7 @@ export function RescueWorkspace() {
                       aria-label="Generated grievance letter"
                       value={currentLetterText}
                       onChange={(e) => setEditedBody(e.target.value)}
-                      rows={16}
+                      rows={14}
                       className={`w-full resize-y bg-transparent text-[#111111] focus:outline-none ${
                         language === "Telugu"
                           ? "font-telugu text-[16px]/[30px]"
@@ -708,9 +754,10 @@ export function RescueWorkspace() {
                   </div>
                 </>
               ) : (
-                <div className="min-h-[340px] flex flex-col items-center justify-center text-center gap-3 p-6">
+                <div className="min-h-[220px] flex flex-col items-center justify-center text-center gap-3 p-6">
                   <p className="text-[15px]/[24px] font-medium text-[#111111]">
-                    Select a letter template and click &ldquo;Generate {language} Letter&rdquo;.
+                    Select a letter template and click &ldquo;Generate{" "}
+                    {language} Letter&rdquo;.
                   </p>
                   <p className="text-[13px]/[20px] text-[#6B716E] max-w-[440px]">
                     HAVIHA drafts your letter strictly from stored student
@@ -733,14 +780,6 @@ export function RescueWorkspace() {
           </section>
         </FadeInSection>
       </div>
-
-      <DetailDrawer
-        open={mobileSheetOpen}
-        onClose={() => setMobileSheetOpen(false)}
-        title="Evidence & Next Actions"
-      >
-        {renderEvidenceContext()}
-      </DetailDrawer>
     </div>
   );
 }

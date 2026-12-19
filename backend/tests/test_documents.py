@@ -201,7 +201,7 @@ def test_malformed_gemini_response_timeout_and_retry_verification(
     sid = str(student["id"])
 
     # Upload without GEMINI_API_KEY preserves upload with Pending status
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
     get_settings.cache_clear()
     no_key_resp = client.post(
         "/api/documents/upload",

@@ -74,29 +74,42 @@ function extractErrorMessage(payload: unknown, fallbackStatus: number): string {
 
 async function apiRequest<T>(
   path: string,
-  init: RequestInit = {}
+  init: RequestInit & { timeoutMs?: number } = {}
 ): Promise<T> {
+  const { timeoutMs = 25_000, ...fetchInit } = init;
   const url = `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
   const isFormData =
-    typeof FormData !== "undefined" && init.body instanceof FormData;
+    typeof FormData !== "undefined" && fetchInit.body instanceof FormData;
 
-  const headers = new Headers(init.headers);
-  if (!isFormData && init.body !== undefined && !headers.has("Content-Type")) {
+  const headers = new Headers(fetchInit.headers);
+  if (!isFormData && fetchInit.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
 
   let response: Response;
   try {
     response = await fetch(url, {
-      ...init,
+      ...fetchInit,
       headers,
       cache: "no-store",
+      signal: fetchInit.signal ?? controller.signal,
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiClientError(
+        `Request timed out after ${Math.round(timeoutMs / 1000)}s while waiting for HAVIHA backend.`,
+        { status: 408, isNetworkError: true }
+      );
+    }
     throw new ApiClientError(
       `Unable to reach HAVIHA backend at ${API_BASE_URL}. Confirm the FastAPI server is running.`,
       { status: 0, isNetworkError: true }
     );
+  } finally {
+    clearTimeout(timerId);
   }
 
   if (response.status === 204) {
@@ -220,6 +233,7 @@ export function uploadDocument(params: {
   return apiRequest<DocumentRead>("/api/documents/upload", {
     method: "POST",
     body: formData,
+    timeoutMs: 45_000,
   });
 }
 
@@ -236,6 +250,7 @@ export function getDocument(documentId: number): Promise<DocumentRead> {
 export function verifyDocument(documentId: number): Promise<DocumentRead> {
   return apiRequest<DocumentRead>(`/api/documents/${documentId}/verify`, {
     method: "POST",
+    timeoutMs: 45_000,
   });
 }
 
@@ -265,6 +280,7 @@ export function askRescueAssistant(
   return apiRequest<RescueAskResponse>("/api/rescue/ask", {
     method: "POST",
     body: JSON.stringify(payload),
+    timeoutMs: 45_000,
   });
 }
 
@@ -274,6 +290,7 @@ export function generateRescueLetter(
   return apiRequest<RescueLetterResponse>("/api/rescue/generate-letter", {
     method: "POST",
     body: JSON.stringify(payload),
+    timeoutMs: 45_000,
   });
 }
 

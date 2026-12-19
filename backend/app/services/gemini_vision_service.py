@@ -90,6 +90,24 @@ class GeminiServiceError(GeminiAnalysisError):
     http_status = 503
 
 
+def _strip_additional_properties(node: Any) -> Any:
+    """Recursively strip JSON Schema keys unsupported by Gemini response_schema."""
+    if isinstance(node, dict):
+        return {
+            key: _strip_additional_properties(val)
+            for key, val in node.items()
+            if key != "additionalProperties"
+        }
+    if isinstance(node, list):
+        return [_strip_additional_properties(item) for item in node]
+    return node
+
+
+def build_gemini_response_schema(schema_cls: type[BaseModel]) -> dict[str, Any]:
+    """Build a Gemini-compatible JSON schema while keeping Pydantic validation strict."""
+    return _strip_additional_properties(schema_cls.model_json_schema())
+
+
 def get_extraction_schema(document_type: DocumentType) -> type[BaseModel]:
     """Return the Pydantic extraction model corresponding to document_type."""
     return _EXTRACTION_SCHEMA_MAP[document_type]
@@ -132,7 +150,7 @@ def extract_document_fields_with_gemini(
             config=types.GenerateContentConfig(
                 temperature=0.0,
                 response_mime_type="application/json",
-                response_schema=schema_cls,
+                response_schema=build_gemini_response_schema(schema_cls),
             ),
         )
     except TimeoutError as exc:
@@ -151,6 +169,10 @@ def extract_document_fields_with_gemini(
             ) from exc
         if code in {408, 504}:
             raise GeminiTimeoutError("Gemini Vision request timed out.") from exc
+        if code in {400, 401, 403, 404}:
+            raise GeminiServiceError(
+                f"Gemini Vision rejected the request (HTTP {code})."
+            ) from exc
         raise GeminiServiceError("Gemini Vision service unavailable.") from exc
     except Exception as exc:
         if "timeout" in str(exc).lower() or "timed out" in str(exc).lower():

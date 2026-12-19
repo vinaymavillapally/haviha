@@ -531,3 +531,17 @@ def test_letter_generation_missing_key_malformed_gemini_and_pii_masking(
             assert data["preferred_language"] == lang
             assert data["application_reference"] == "TS-BC-LTR-01"
             assert data["placeholders_notice"]
+
+
+def test_gemini_response_schema_strips_additional_properties() -> None:
+    from app.schemas.document import AadhaarExtraction
+    from app.schemas.rescue import GeminiRescueAskDraft, GeminiRescueLetterDraft
+    from app.services.gemini_vision_service import build_gemini_response_schema
+
+    for schema_cls in (
+        GeminiRescueAskDraft,
+        GeminiRescueLetterDraft,
+        AadhaarExtraction,
+    ):
+        built = build_gemini_response_schema(schema_cls)
+        assert "additionalProperties" not in str(built)
