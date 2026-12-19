@@ -18,7 +18,9 @@ from app.api.deps import (
     get_current_student,
     require_csrf_for_cookie_mutation,
 )
+from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.security import document_rate_limiter
 from app.models.student import StudentProfile
 from app.schemas.document import DocumentRead
 from app.services.document_service import (
@@ -60,6 +62,13 @@ async def upload_document_endpoint(
 ) -> DocumentRead:
     """Validate and privately store an uploaded document for the authenticated student."""
     owner_student_id = assert_student_ownership(student_id, current_student)
+    settings = get_settings()
+    document_rate_limiter.check(
+        f"document_upload:student:{owner_student_id}",
+        max_attempts=settings.document_rate_limit_max_attempts,
+        window_seconds=settings.document_rate_limit_window_seconds,
+        detail="Too many document upload attempts. Please wait a minute and retry.",
+    )
     document = await upload_and_analyze_document(
         db,
         student_id=owner_student_id,
@@ -127,6 +136,13 @@ def verify_document_endpoint(
 ) -> DocumentRead:
     """Retry or rerun verification on an owned document."""
     _get_owned_document_or_403(db, document_id, current_student)
+    settings = get_settings()
+    document_rate_limiter.check(
+        f"document_verify:student:{current_student.id}",
+        max_attempts=settings.document_rate_limit_max_attempts,
+        window_seconds=settings.document_rate_limit_window_seconds,
+        detail="Too many document verification attempts. Please wait a minute and retry.",
+    )
     document = verify_existing_document(db, document_id)
     return DocumentRead.model_validate(document)
 

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections import defaultdict, deque
+from collections import deque
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
+import ipaddress
 import re
 import secrets
 from threading import Lock
@@ -263,26 +264,153 @@ def verify_csrf_double_submit(request: Request) -> None:
         )
 
 
+def _is_trusted_proxy_peer(peer_host: str, trusted_entries: list[str]) -> bool:
+    """Return True when peer_host matches any configured proxy IP or CIDR."""
+    if not trusted_entries:
+        return True
+    try:
+        peer_ip = ipaddress.ip_address(peer_host)
+    except ValueError:
+        return False
+    for entry in trusted_entries:
+        try:
+            if "/" in entry:
+                if peer_ip in ipaddress.ip_network(entry, strict=False):
+                    return True
+            elif peer_ip == ipaddress.ip_address(entry):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def resolve_client_ip(request: Request, *, settings: Settings | None = None) -> str:
+    """Resolve client IP safely without trusting spoofable X-Forwarded-For values."""
+    cfg = settings or get_settings()
+    peer_host = request.client.host if request.client and request.client.host else "unknown"
+    if not cfg.trust_proxy_headers:
+        return peer_host
+    if not _is_trusted_proxy_peer(peer_host, cfg.trusted_proxy_ips):
+        return peer_host
+
+    raw_values = request.headers.getlist("X-Forwarded-For")
+    if not raw_values:
+        return peer_host
+
+    hops: list[str] = []
+    for header_val in raw_values:
+        for segment in header_val.split(","):
+            candidate = segment.strip()
+            if candidate:
+                hops.append(candidate)
+
+    if not hops:
+        return peer_host
+
+    # Walk from the right (proxy-appended entries) so client-supplied leftmost IPs
+    # cannot spoof the rate-limit key.
+    target_index = len(hops) - cfg.trusted_proxy_hops
+    if target_index < 0:
+        return peer_host
+    selected = hops[target_index]
+    try:
+        return str(ipaddress.ip_address(selected))
+    except ValueError:
+        return peer_host
+
+
 class SlidingWindowRateLimiter:
-    """Thread-safe sliding-window rate limiter for auth endpoints."""
+    """Thread-safe sliding-window rate limiter with automatic expired-entry cleanup."""
 
     def __init__(self) -> None:
         self._lock = Lock()
-        self._events: dict[str, deque[float]] = defaultdict(deque)
+        self._events: dict[str, tuple[deque[float], int]] = {}
+        self._last_cleanup = time.monotonic()
 
-    def check(self, key: str, *, max_attempts: int, window_seconds: int) -> None:
+    def _prune_expired_locked(
+        self,
+        now: float,
+        *,
+        max_keys: int,
+    ) -> int:
+        expired_keys = [
+            key
+            for key, (bucket, window) in self._events.items()
+            if not bucket or bucket[-1] < (now - window)
+        ]
+        for key in expired_keys:
+            del self._events[key]
+        removed = len(expired_keys)
+
+        if max_keys > 0 and len(self._events) > max_keys:
+            # Evict least-recently-active keys first as a hard memory bound.
+            overflow = len(self._events) - max_keys
+            oldest = sorted(
+                self._events.items(),
+                key=lambda item: item[1][0][-1] if item[1][0] else 0.0,
+            )[:overflow]
+            for key, _ in oldest:
+                del self._events[key]
+                removed += 1
+
+        self._last_cleanup = now
+        return removed
+
+    def cleanup_expired(
+        self,
+        *,
+        now: float | None = None,
+        max_keys: int = 10_000,
+    ) -> int:
+        """Manually prune expired rate limiter keys and return removed count."""
+        current = time.monotonic() if now is None else now
+        with self._lock:
+            return self._prune_expired_locked(current, max_keys=max_keys)
+
+    def check(
+        self,
+        key: str,
+        *,
+        max_attempts: int,
+        window_seconds: int,
+        detail: str = "Too many authentication attempts. Please wait a minute and retry.",
+        max_keys: int | None = None,
+        cleanup_interval_seconds: int | None = None,
+    ) -> None:
         if max_attempts <= 0 or window_seconds <= 0:
             return
+        cfg = get_settings()
+        resolved_max_keys = (
+            cfg.rate_limit_max_keys if max_keys is None else max_keys
+        )
+        resolved_interval = (
+            cfg.rate_limit_cleanup_interval_seconds
+            if cleanup_interval_seconds is None
+            else cleanup_interval_seconds
+        )
         now = time.monotonic()
         cutoff = now - window_seconds
         with self._lock:
-            bucket = self._events[key]
+            if (
+                (now - self._last_cleanup) >= resolved_interval
+                or (resolved_max_keys > 0 and len(self._events) >= resolved_max_keys)
+            ):
+                self._prune_expired_locked(now, max_keys=max(0, resolved_max_keys - 1))
+
+            entry = self._events.get(key)
+            if entry is None:
+                bucket: deque[float] = deque()
+                self._events[key] = (bucket, window_seconds)
+            else:
+                bucket, _existing_window = entry
+                if _existing_window != window_seconds:
+                    self._events[key] = (bucket, window_seconds)
             while bucket and bucket[0] < cutoff:
                 bucket.popleft()
             if len(bucket) >= max_attempts:
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail="Too many authentication attempts. Please wait a minute and retry.",
+                    detail=detail,
                     headers={"Retry-After": str(window_seconds)},
                 )
             bucket.append(now)
@@ -290,6 +418,14 @@ class SlidingWindowRateLimiter:
     def reset(self) -> None:
         with self._lock:
             self._events.clear()
+            self._last_cleanup = time.monotonic()
+
+    @property
+    def tracked_key_count(self) -> int:
+        with self._lock:
+            return len(self._events)
 
 
 auth_rate_limiter = SlidingWindowRateLimiter()
+document_rate_limiter = SlidingWindowRateLimiter()
+rescue_rate_limiter = SlidingWindowRateLimiter()

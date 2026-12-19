@@ -17,6 +17,7 @@ from app.core.security import (
     REFRESH_COOKIE_NAME,
     auth_rate_limiter,
     generate_csrf_token,
+    resolve_client_ip,
 )
 from app.models.auth import User
 from app.models.student import StudentProfile
@@ -40,8 +41,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _client_key(request: Request, action: str) -> str:
-    forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-    host = forwarded or (request.client.host if request.client else "unknown")
+    host = resolve_client_ip(request, settings=get_settings())
     return f"{action}:{host}"
 
 

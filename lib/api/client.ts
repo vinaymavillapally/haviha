@@ -35,7 +35,7 @@ const RAW_SERVER_BASE_URL =
 export const API_BASE_URL =
   typeof window !== "undefined"
     ? ""
-    : RAW_SERVER_BASE_URL.replace(/\/+$/, "");
+    : RAW_SERVER_BASE_URL.replace(/\/+$/, "").replace(/\/api$/i, "");
 
 const CSRF_COOKIE_NAME = "haviha_csrf_token";
 const CSRF_HEADER_NAME = "X-CSRF-Token";

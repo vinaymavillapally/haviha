@@ -12,6 +12,61 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 _config_logger = logging.getLogger(__name__)
 
+_MIN_PRODUCTION_JWT_SECRET_LENGTH = 32
+_MIN_PRODUCTION_JWT_SECRET_UNIQUE_CHARS = 10
+_WEAK_JWT_SECRET_EXACT = frozenset(
+    {
+        "secret",
+        "password",
+        "changeme",
+        "development",
+        "testing",
+        "production",
+        "default",
+        "haviha",
+        "jwt_secret",
+        "jwt-secret",
+    }
+)
+_WEAK_JWT_SECRET_SUBSTRINGS = (
+    "changeme",
+    "change-me",
+    "change_me",
+    "your-secret",
+    "your_secret",
+    "default-secret",
+    "default_secret",
+    "dev-secret",
+    "dev_secret",
+    "test-secret",
+    "test_secret",
+    "secret-key",
+    "secret_key",
+    "replace-me",
+    "placeholder",
+)
+
+
+def validate_jwt_secret_strength(secret: str) -> str:
+    """Validate that production JWT signing secrets meet minimum strength rules."""
+    cleaned = secret.strip()
+    if len(cleaned) < _MIN_PRODUCTION_JWT_SECRET_LENGTH:
+        raise RuntimeError(
+            f"JWT_SECRET_KEY must be at least {_MIN_PRODUCTION_JWT_SECRET_LENGTH} characters in production."
+        )
+    lowered = cleaned.lower()
+    if lowered in _WEAK_JWT_SECRET_EXACT or any(
+        marker in lowered for marker in _WEAK_JWT_SECRET_SUBSTRINGS
+    ):
+        raise RuntimeError(
+            "JWT_SECRET_KEY uses a weak or placeholder value and cannot be used in production."
+        )
+    if len(set(cleaned)) < _MIN_PRODUCTION_JWT_SECRET_UNIQUE_CHARS:
+        raise RuntimeError(
+            "JWT_SECRET_KEY has insufficient character diversity for production use."
+        )
+    return cleaned
+
 
 class Settings(BaseSettings):
     """Runtime settings for the HAVIHA FastAPI service."""
@@ -38,9 +93,18 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
     cookie_secure: bool | None = None
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
-    enable_demo_account: bool = True
+    enable_demo_account: bool | None = None
     auth_rate_limit_max_attempts: int = 15
     auth_rate_limit_window_seconds: int = 60
+    document_rate_limit_max_attempts: int = 15
+    document_rate_limit_window_seconds: int = 60
+    rescue_rate_limit_max_attempts: int = 20
+    rescue_rate_limit_window_seconds: int = 60
+    rate_limit_max_keys: int = 10_000
+    rate_limit_cleanup_interval_seconds: int = 60
+    trust_proxy_headers: bool = False
+    trusted_proxy_hops: int = 1
+    trusted_proxy_ips: Annotated[list[str], NoDecode] = []
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
@@ -49,12 +113,19 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "trusted_proxy_ips", mode="before")
     @classmethod
-    def parse_cors_origins(cls, value: str | list[str]) -> list[str]:
-        """Parse comma-separated or list CORS origin values."""
+    def parse_csv_list(cls, value: str | list[str]) -> list[str]:
+        """Parse comma-separated or list configuration values."""
         if isinstance(value, str):
             return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("trusted_proxy_hops")
+    @classmethod
+    def validate_trusted_proxy_hops(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("TRUSTED_PROXY_HOPS must be at least 1.")
         return value
 
     @field_validator("gemini_api_key", "jwt_secret_key", mode="before")
@@ -76,9 +147,18 @@ class Settings(BaseSettings):
         return self.is_production
 
     @property
+    def resolved_enable_demo_account(self) -> bool:
+        """Disable demo login by default in production; keep enabled in dev/test."""
+        if self.enable_demo_account is not None:
+            return self.enable_demo_account
+        return not self.is_production
+
+    @property
     def resolved_jwt_secret(self) -> str:
         """Return configured JWT secret or manage a non-production ephemeral key."""
         if self.jwt_secret_key:
+            if self.is_production:
+                return validate_jwt_secret_strength(self.jwt_secret_key)
             return self.jwt_secret_key
         if self.is_production:
             raise RuntimeError("JWT_SECRET_KEY must be set in production environments.")

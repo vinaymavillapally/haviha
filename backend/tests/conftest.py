@@ -20,7 +20,11 @@ os.environ["UPLOAD_STORAGE_DIR"] = str(_TEST_UPLOAD_DIR)
 os.environ["GEMINI_API_KEY"] = ""
 
 from app.core.config import get_settings  # noqa: E402
-from app.core.security import auth_rate_limiter  # noqa: E402
+from app.core.security import (  # noqa: E402
+    auth_rate_limiter,
+    document_rate_limiter,
+    rescue_rate_limiter,
+)
 
 get_settings.cache_clear()
 
@@ -53,6 +57,8 @@ def _clear_all_tables() -> None:
         shutil.rmtree(_TEST_UPLOAD_DIR, ignore_errors=True)
     os.environ["GEMINI_API_KEY"] = ""
     auth_rate_limiter.reset()
+    document_rate_limiter.reset()
+    rescue_rate_limiter.reset()
     get_settings.cache_clear()
 
 

@@ -306,7 +306,7 @@ def login_demo_account(
 ) -> tuple[User, StudentProfile, str]:
     """Authenticate cleanly into the explicitly separated synthetic demo account."""
     settings = get_settings()
-    if not settings.enable_demo_account:
+    if not settings.resolved_enable_demo_account:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Demo account access is disabled in this environment.",

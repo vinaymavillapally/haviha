@@ -202,7 +202,8 @@ def test_malformed_gemini_response_timeout_and_retry_verification(
     )
     assert no_key_resp.status_code == 201
     assert no_key_resp.json()["verification_status"] == "Pending"
-    assert "GEMINI_API_KEY" in no_key_resp.json()["analysis_error"]
+    assert "temporarily unavailable" in no_key_resp.json()["analysis_error"].lower()
+    assert "GEMINI_API_KEY" not in no_key_resp.json()["analysis_error"]
 
     # Malformed JSON from Gemini preserves uploaded file and allows retry
     _install_mock_gemini(monkeypatch, response_text="{not valid json")
@@ -473,10 +474,13 @@ def test_gemini_error_classification_transient_503_retry_and_schema_validation(
     )
     assert bad_key_resp.status_code == 201
     assert bad_key_resp.json()["verification_status"] == "Pending"
-    assert "api key" in bad_key_resp.json()["analysis_error"].lower()
+    bad_key_error = bad_key_resp.json()["analysis_error"].lower()
+    assert "temporarily unavailable" in bad_key_error
+    assert "api key" not in bad_key_error
+    assert "gemini_api_key" not in bad_key_error
     ssc_doc_id = bad_key_resp.json()["id"]
 
-    # 3. Unsupported model (HTTP 404) on /verify -> HTTP 503 with model message
+    # 3. Unsupported model (HTTP 404) on /verify -> HTTP 503 with safe message
     _install_mock_gemini(
         monkeypatch,
         exception=genai_errors.APIError(
@@ -486,7 +490,9 @@ def test_gemini_error_classification_transient_503_retry_and_schema_validation(
     )
     bad_model_retry = client.post(f"/api/documents/{ssc_doc_id}/verify")
     assert bad_model_retry.status_code == 503
-    assert "model" in bad_model_retry.json()["detail"].lower()
+    bad_model_detail = bad_model_retry.json()["detail"].lower()
+    assert "temporarily unavailable" in bad_model_detail
+    assert "gemini-" not in bad_model_detail
 
     # 4. Reject corrupt/invalid document format (HTTP 400 INVALID_ARGUMENT) -> 422
     _install_mock_gemini(
@@ -514,7 +520,7 @@ def test_gemini_error_classification_transient_503_retry_and_schema_validation(
     assert schema_err_retry.status_code == 502
     assert "malformed" in schema_err_retry.json()["detail"].lower()
 
-    # 6. Persistent 503 after retries reports specific HTTP 503 detail (not generic string)
+    # 6. Persistent 503 after retries returns HTTP 503 with safe user-facing message
     _install_mock_gemini(
         monkeypatch,
         exception=genai_errors.APIError(
@@ -524,9 +530,10 @@ def test_gemini_error_classification_transient_503_retry_and_schema_validation(
     )
     persistent_503 = client.post(f"/api/documents/{ssc_doc_id}/verify")
     assert persistent_503.status_code == 503
-    detail_503 = persistent_503.json()["detail"]
-    assert "503" in detail_503
-    assert detail_503 != "Gemini Vision service unavailable."
+    detail_503 = persistent_503.json()["detail"].lower()
+    assert "temporarily unavailable" in detail_503
+    assert "gemini-" not in detail_503
+    assert "api key" not in detail_503
     # Still only one SSC Memo record (no duplicate created on retries)
     all_docs = client.get(f"/api/students/{sid}/documents").json()
     assert len([d for d in all_docs if d["document_type"] == "SSC memo"]) == 1

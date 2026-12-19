@@ -41,8 +41,9 @@ def _invoke_gemini_json(
     """Call Gemini using shared backend settings and validate structured JSON output."""
     settings = get_settings()
     if not settings.gemini_api_key:
+        logger.warning("Gemini rescue skipped: API key is not configured.")
         raise GeminiConfigurationError(
-            "GEMINI_API_KEY is not configured in backend settings."
+            "AI assistance is temporarily unavailable; showing grounded guidance."
         )
 
     timeout_ms = max(1000, int(settings.gemini_timeout_seconds * 1000))
@@ -74,8 +75,13 @@ def _invoke_gemini_json(
         if code in {408, 504}:
             raise GeminiTimeoutError("Gemini rescue request timed out.") from exc
         if code in {400, 401, 403, 404}:
+            logger.warning(
+                "Gemini rescue configuration or request error (status=%s, operation=%s)",
+                code,
+                operation,
+            )
             raise GeminiServiceError(
-                f"Gemini rescue rejected the request (HTTP {code})."
+                "AI assistance is temporarily unavailable; showing grounded guidance."
             ) from exc
         raise GeminiServiceError("Gemini rescue service unavailable.") from exc
     except Exception as exc:

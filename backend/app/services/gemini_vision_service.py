@@ -139,13 +139,14 @@ def _classify_gemini_api_error(
         or "api_key_invalid" in raw_message
         or "api_key" in status_text.lower()
     ):
+        logger.warning("Gemini Vision authentication configuration rejected (code=%s)", code)
         return GeminiConfigurationError(
-            "Gemini API key is invalid or unauthorized. Verify GEMINI_API_KEY in backend settings."
+            "Automated document analysis is temporarily unavailable. Please try again later."
         )
     if code in {401, 403} or status_text in {"UNAUTHENTICATED", "PERMISSION_DENIED"}:
+        logger.warning("Gemini Vision permission/auth failure (code=%s, status=%s)", code, status_text)
         return GeminiConfigurationError(
-            f"Gemini API authentication or permission failed (HTTP {code or 403}). "
-            "Check GEMINI_API_KEY access and billing."
+            "Automated document analysis is temporarily unavailable. Please try again later."
         )
     if (
         code == 404
@@ -153,8 +154,14 @@ def _classify_gemini_api_error(
         or "is not found" in raw_message
         or "not supported for generatecontent" in raw_message
     ):
+        logger.warning(
+            "Configured Gemini Vision model '%s' is unavailable (code=%s, status=%s)",
+            model_name,
+            code,
+            status_text,
+        )
         return GeminiConfigurationError(
-            f"Configured Gemini model '{model_name}' is unsupported or unavailable for document analysis."
+            "Automated document analysis is temporarily unavailable. Please try again later."
         )
     if code == 400 or status_text == "INVALID_ARGUMENT":
         if "mime" in raw_message:
@@ -182,11 +189,22 @@ def _classify_gemini_api_error(
             "Gemini Vision rejected the document payload as invalid. Re-upload a valid JPEG, PNG, or PDF."
         )
     if code in _TRANSIENT_HTTP_CODES or status_text in {"UNAVAILABLE", "INTERNAL"}:
-        return GeminiServiceError(
-            f"Gemini Vision model '{model_name}' is temporarily overloaded or returned HTTP {code or 503}. Please retry extraction."
+        logger.warning(
+            "Gemini Vision model '%s' temporarily unavailable (code=%s, status=%s)",
+            model_name,
+            code,
+            status_text,
         )
+        return GeminiServiceError(
+            "Automated document analysis is temporarily unavailable. Please retry shortly."
+        )
+    logger.warning(
+        "Gemini Vision upstream error (code=%s, status=%s)",
+        code,
+        status_text,
+    )
     return GeminiServiceError(
-        f"Gemini Vision failed with upstream HTTP {code or 'unknown'} error. Please retry extraction."
+        "Automated document analysis failed temporarily. Please retry shortly."
     )
 
 
@@ -250,8 +268,9 @@ def extract_document_fields_with_gemini(
     """Send document bytes directly to Gemini Vision and return validated JSON."""
     settings = get_settings()
     if not settings.gemini_api_key:
+        logger.warning("Gemini Vision skipped: API key is not configured.")
         raise GeminiConfigurationError(
-            "GEMINI_API_KEY is not configured in backend settings."
+            "Automated document analysis is temporarily unavailable. Please try again later."
         )
     if not file_bytes:
         raise GeminiInvalidDocumentError("Uploaded document file is empty.")
@@ -350,7 +369,7 @@ def extract_document_fields_with_gemini(
                 document_type.value,
             )
             raise GeminiServiceError(
-                f"Gemini Vision analysis failed unexpectedly ({type(exc).__name__}). Retry extraction."
+                "Automated document analysis failed unexpectedly. Please retry extraction."
             ) from exc
 
     if last_transient_error is not None:

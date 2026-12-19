@@ -430,7 +430,8 @@ def test_letter_generation_missing_key_malformed_gemini_and_pii_masking(
     ask_nk_body = ask_no_key.json()
     assert ask_nk_body["ai_used"] is False
     assert ask_nk_body["generation_mode"] == "deterministic_fallback"
-    assert "GEMINI_API_KEY" in ask_nk_body["fallback_reason"]
+    assert "temporarily unavailable" in ask_nk_body["fallback_reason"].lower()
+    assert "GEMINI_API_KEY" not in ask_nk_body["fallback_reason"]
     assert "1234 5678 9012" not in str(ask_nk_body)
     assert "987654321012" not in str(ask_nk_body)
 
