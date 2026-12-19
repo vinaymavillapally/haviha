@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
               <span
                 role="tooltip"
-                className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 absolute left-[56px] top-1/2 -translate-y-1/2 rounded-full bg-[#0A0A0A] text-white px-3 py-1.5 text-[12px]/[16px] font-medium whitespace-nowrap shadow-[0_1px_3px_rgba(17,17,17,0.08)]"
+                className="pointer-events-none opacity-0 group-hover:opacity-100 group-[&:has(:focus-visible)]:opacity-100 transition-opacity duration-150 absolute left-[56px] top-1/2 -translate-y-1/2 rounded-full bg-[#0A0A0A] text-white px-3 py-1.5 text-[12px]/[16px] font-medium whitespace-nowrap shadow-[0_1px_3px_rgba(17,17,17,0.08)]"
               >
                 {item.label}
               </span>

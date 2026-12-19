@@ -366,3 +366,53 @@ def test_retrieval_deletion_and_private_storage_security(
 
     # Deleting missing document returns 404
     assert client.delete("/api/documents/999999").status_code == 404
+
+
+def test_reuploading_corrected_document_supersedes_older_same_type(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    student = _create_student(client, full_name="Ananya Kotha")
+    sid = str(student["id"])
+
+    # Peer document with matching name
+    _install_mock_gemini(
+        monkeypatch,
+        response_text='{"document_readable": true, "student_name": {"value": "Ananya Kotha", "confidence": 0.96, "readable": true}, "hall_ticket_number": {"value": "HT-2024", "confidence": 0.91, "readable": true}, "year_of_passing": {"value": "2024", "confidence": 0.95, "readable": true}, "school_or_board": {"value": "BSE Telangana", "confidence": 0.92, "readable": true}}',
+    )
+    ssc = client.post(
+        "/api/documents/upload",
+        data={"student_id": sid, "document_type": "SSC Memo"},
+        files={"file": ("ssc.png", VALID_PNG, "image/png")},
+    )
+    assert ssc.status_code == 201
+    assert ssc.json()["verification_status"] == "Verified"
+
+    # First Aadhaar has mismatched name
+    _install_mock_gemini(
+        monkeypatch,
+        response_text='{"document_readable": true, "name": {"value": "Kotha Ananya", "confidence": 0.96, "readable": true}, "last_four_digits": {"value": "4321", "confidence": 0.94, "readable": true}}',
+    )
+    first_aadhaar = client.post(
+        "/api/documents/upload",
+        data={"student_id": sid, "document_type": "Aadhaar"},
+        files={"file": ("aadhaar_old.png", VALID_PNG, "image/png")},
+    )
+    assert first_aadhaar.status_code == 201
+    assert first_aadhaar.json()["verification_status"] == "Mismatch"
+
+    # Corrected Aadhaar re-upload must not cross-check against superseded Aadhaar
+    _install_mock_gemini(
+        monkeypatch,
+        response_text='{"document_readable": true, "name": {"value": "Ananya Kotha", "confidence": 0.97, "readable": true}, "last_four_digits": {"value": "4321", "confidence": 0.95, "readable": true}}',
+    )
+    corrected_aadhaar = client.post(
+        "/api/documents/upload",
+        data={"student_id": sid, "document_type": "Aadhaar"},
+        files={"file": ("aadhaar_new.png", VALID_PNG, "image/png")},
+    )
+    assert corrected_aadhaar.status_code == 201
+    body = corrected_aadhaar.json()
+    assert body["verification_status"] == "Verified"
+    assert body["validation_findings"]["classification"] == "verified"
+    assert body["validation_findings"]["mismatches"] == []

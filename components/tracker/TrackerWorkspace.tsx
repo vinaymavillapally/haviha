@@ -37,7 +37,7 @@ const FILTER_OPTIONS = [
   { id: "All", label: "All" },
   { id: "Submitted", label: "Submitted" },
   { id: "Institute verification", label: "Institute" },
-  { id: "Department verification", label: "Department" },
+  { id: "Department verification", label: "Dept" },
   { id: "Rejected", label: "Rejected" },
 ] as const;
 
@@ -417,8 +417,8 @@ export function TrackerWorkspace() {
               Tracked Applications ({applications.length})
             </h2>
 
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 min-w-0">
-              <div className="w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar pr-1">
+            <div className="flex flex-col lg:flex-row lg:items-center gap-3 min-w-0">
+              <div className="w-full lg:w-auto max-w-full overflow-x-auto no-scrollbar pr-1">
                 <SegmentedControl
                   ariaLabel="Filter applications by stage"
                   options={FILTER_OPTIONS}

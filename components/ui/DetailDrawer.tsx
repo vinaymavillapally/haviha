@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { CloseIcon } from "@/components/Icons";
 import { HAVIHA_EASE } from "@/components/ui/MotionPrimitives";
+
+const emptySubscribe = () => () => {};
 
 export function DetailDrawer({
   open,
@@ -17,6 +20,11 @@ export function DetailDrawer({
   children: ReactNode;
 }) {
   const prefersReduced = useReducedMotion();
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -27,7 +35,9 @@ export function DetailDrawer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  return (
+  if (!isClient) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open ? (
         <div
@@ -90,6 +100,7 @@ export function DetailDrawer({
           </m.div>
         </div>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

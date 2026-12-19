@@ -678,7 +678,10 @@ export function DocumentsWorkspace() {
                           {fieldCount}
                         </div>
 
-                        <div className="flex justify-end">
+                        <div
+                          className="flex justify-end"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <button
                             type="button"
                             onClick={(e) => {

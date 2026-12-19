@@ -77,14 +77,23 @@ def _run_analysis_for_document(
         mime_type=mime_type,
     )
 
-    other_docs = list(
+    all_peer_docs = list(
         db.scalars(
-            select(Document).where(
+            select(Document)
+            .where(
                 Document.student_id == student.id,
                 Document.id != document.id,
+                Document.document_type != document.document_type,
+                Document.verification_status != DocumentVerificationStatus.MISSING,
             )
+            .order_by(Document.uploaded_at.desc(), Document.id.desc())
         ).all()
     )
+    latest_peer_by_type: dict[DocumentType, Document] = {}
+    for peer in all_peer_docs:
+        if peer.document_type not in latest_peer_by_type:
+            latest_peer_by_type[peer.document_type] = peer
+    other_docs = list(latest_peer_by_type.values())
 
     findings, doc_status = validate_extracted_document(
         document_type=document.document_type,

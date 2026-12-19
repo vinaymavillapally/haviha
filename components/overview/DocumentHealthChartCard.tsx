@@ -284,7 +284,7 @@ export function DocumentHealthChartCard() {
       </div>
 
       {/* Bar + Smooth Mint Line Overlay Plot */}
-      <div className="relative mt-2 pt-16 sm:pt-14">
+      <div className="relative mt-2 pt-[76px] sm:pt-[72px]">
         <div
           className={`absolute top-0 inset-x-0 flex justify-center sm:block z-10 transition-all duration-200 ease-out pointer-events-none px-1 sm:px-0 ${tooltipPositionClass}`}
           style={
